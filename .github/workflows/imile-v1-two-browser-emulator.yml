@@ -76,6 +76,6 @@ jobs:
             "node staging/imile-management/fleet/v1-original-fleet-browser.e2e.mjs"
       - name: Staging deployment remains disabled
         run: |
-          # Approved reviewed full Flotta with bounded daily driver capacity (#158).
-          test "$(git rev-parse HEAD:index.html)" = "acf57b157804ee9b14026ef388c0a354d66e517f"
+          # Reviewed full Flotta with capacity + safe service-km editor preview (#398).
+          test "$(git rev-parse HEAD:index.html)" = "20569f69140996939bd25d88f31e8875fd13ee05"
           echo "Browser QA used localhost only; no Firebase deploy step exists."
