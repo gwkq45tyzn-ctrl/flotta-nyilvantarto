@@ -1785,7 +1785,7 @@
               </small>
             </div>
             <div class="actions" style="display:flex;gap:.45rem;align-items:center;">
-              <button type="button" class="secondary" onclick="editVehicle('${i.id}')">${currentLang==='en'?'Edit service mileage':'Szerviz km módosítása'}</button>
+              <button type="button" class="secondary" data-service-edit-index="${alertIndex}">${currentLang==='en'?'Edit service mileage':'Szerviz km módosítása'}</button>
             </div>
           </div>`
         }
@@ -1802,6 +1802,13 @@
           ${actions}
         </div>`;
       }).join('');
+      // Bind the numerical alert index to a closure, never interpolate an
+      // untrusted vehicle ID into an executable inline click handler.
+      for(const button of container.querySelectorAll?.('button[data-service-edit-index]')||[]){
+        const index=Number(button.getAttribute('data-service-edit-index'));
+        const id=items[index]?.id;
+        if(typeof id==='string')button.addEventListener('click',()=>editVehicle(id));
+      }
     }
 
     function ensureDriverHistory(d) {
