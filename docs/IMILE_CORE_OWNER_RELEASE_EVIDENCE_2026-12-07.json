@@ -1,0 +1,74 @@
+{
+  "schema": "imile-v1-fleet-depot-owner-release-evidence-1",
+  "evidenceDate": "2026-12-07",
+  "scope": {
+    "kind": "fleet-depot-core-only",
+    "includedModules": [
+      "original-flotta",
+      "depo-capacity",
+      "shared-driver-and-vehicle-master",
+      "common-auth-and-restricted-rules"
+    ],
+    "deferredModules": [
+      "in-hub-inventory",
+      "ofd-monitoring",
+      "excel-reports",
+      "attendance-pwa",
+      "courier-self-service-auth",
+      "photo-upload"
+    ],
+    "fullV1Released": false
+  },
+  "developerCandidate": {
+    "verifiedBaseSha": "c676a3d23039ece405a362ec7d9929b25a26fe87",
+    "exactBaseCI": {
+      "integratedRunId": 44262825363,
+      "integratedJobsSuccessful": 5,
+      "integratedJobsRequired": 5
+    },
+    "codeChangesReviewedInDraftOnly": true,
+    "qaArtifactIsProductionDeployable": false,
+    "mainIntegrationVerified": false
+  },
+  "auditPolicy": {
+    "availableAiAuditor": "ChatGPT",
+    "independentSecondAiAuditorAvailable": false,
+    "independentSecondAuditPerformed": false,
+    "ownerApprovedSingleAiException": false,
+    "ownerMustExplicitlyAcceptChangedReleasePolicy": true,
+    "singleAiSelfReviewIsNotIndependentSecondReview": true
+  },
+  "observedPrivateData": {
+    "fourArrayStructureCountOnly": {
+      "drivers": 12,
+      "vehicles": 14,
+      "fuelCards": 14,
+      "contacts": 5
+    },
+    "privateBackupContentsIntegrityPreviouslyChecked": true,
+    "currentLiveReadbackStableAtObservation": true,
+    "liveSourceAuthorityAndLegacyWriterFreezeVerified": false,
+    "allActiveCapacitiesOwnerApproved": false,
+    "allUnknownDriverStatusesOwnerApproved": false
+  },
+  "requiredOwnerEvidence": {
+    "independentlyRestorablePrivateBackupVerified": false,
+    "originalBrowserPendingWritesReconciled": false,
+    "deployedLegacyAppsScriptWritersAndTriggersInventoried": false,
+    "actualProductionFirebaseUidIamAndRulesVerified": false,
+    "ownerRootAndCurrentSignedRevocationsAuthenticated": false,
+    "privilegedImporterCannotAlterVerifierConfigOrCheckpointDemonstrated": false,
+    "monotonicRecoveryAndOldDeploymentRevocationProven": false,
+    "currentSourceSignerAndFirestoreSizeVerified": false,
+    "fuelCardMutableModelApprovedAndTested": false,
+    "exactDeployedArtifactAndRulesReadbackVerified": false,
+    "originalOperationalFunctionalityParityAccepted": false
+  },
+  "decision": {
+    "status": "BLOCKED",
+    "mainMergeAuthorized": false,
+    "productionDeploymentAuthorized": false,
+    "ownerExactShaReleaseApprovalRecorded": false,
+    "productionDeployPerformed": false
+  }
+}

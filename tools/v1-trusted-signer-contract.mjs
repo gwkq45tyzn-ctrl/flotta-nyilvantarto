@@ -1,3 +1,5 @@
+import {snapshotJsonData} from './v1-json-data-snapshot.mjs';
+import {createIndependentRegistryFloor} from './v1-independent-registry-floor.mjs';
 /**
  * Local ED25519 CHAIN proof: pinned root -> root-SIGNED offline registry ->
  * listed signer key -> signer-SIGNED original full-rich source manifest.
@@ -74,6 +76,7 @@ const validTime=n=>Number.isSafeInteger(n)&&n>=0;
 export class TrustedSignerContract {
   #root=null;#pinnedRootSha;#project;#audience;#signer;
   #pin;#revision;#minSequence;#minKeyVersion;
+  #independentFloor;
   #seenSeq=0;#seenRegistryDigest=null;
   constructor({
     rootPublicKeySpkiBase64=null,
@@ -84,7 +87,8 @@ export class TrustedSignerContract {
     independentlyPinnedSourceSha256=null,
     expectedSourceRevision=1,
     minimumTrustedRegistrySequence=1,
-    minimumSignerKeyVersion=1
+    minimumSignerKeyVersion=1,
+    independentRegistryPath,independentlyPinnedRegistrySha256
   }={}){
     if(!PROJECT.test(expectedRegistryAudience)||!PROJECT.test(expectedProjectId)||
       !NAME.test(expectedSignerId)||!Number.isSafeInteger(expectedSourceRevision)||
@@ -92,6 +96,7 @@ export class TrustedSignerContract {
       minimumTrustedRegistrySequence<1||!Number.isSafeInteger(minimumSignerKeyVersion)||
       minimumSignerKeyVersion<1)
       throw Error('DEMO_AUDIENCE_SIGNER_AND_PINNED_VERSION_REQUIRED');
+    this.#independentFloor=createIndependentRegistryFloor({independentRegistryPath,independentlyPinnedRegistrySha256});
     this.#project=expectedProjectId;this.#audience=expectedRegistryAudience;
     this.#signer=expectedSignerId;this.#revision=expectedSourceRevision;
     this.#minSequence=minimumTrustedRegistrySequence;
@@ -112,10 +117,16 @@ export class TrustedSignerContract {
       this.#pinnedRootSha=key.fingerprint;
     }
   }
-  verify(input){
+  verify(...args){
+    try{return args.length===1?this.#verify(snapshotJsonData(args[0])):this.#verify(...args);}
+    catch{return fail('INVALID_OFFLINE_SIGNER_REGISTRY_OR_SOURCE');}
+  }
+  #verify(input){
     if(arguments.length!==1||!exact(input,['registryBundle','manifest','snapshot','backup']))
       return fail('UNTRUSTED_CALLER_AUTHORITY_OR_MISSING_SOURCE_FIELDS');
     if(!this.#root)return fail('NO_EXTERNAL_OWNER_REGISTRY_ROOT');
+    try{this.#independentFloor?.assertCurrentRegistry(input.registryBundle);}
+    catch{return fail('INDEPENDENT_REGISTRY_CHECKPOINT_DENIED');}
     if(!exact(input.registryBundle,['algorithm','payload','signatureBase64'])||
       input.registryBundle.algorithm!=='Ed25519')
       return fail('INVALID_OWNER_REGISTRY_ENVELOPE');
@@ -224,7 +235,7 @@ export class TrustedSignerContract {
         expectedKeyedMasterCount:sourceProof.expectedKeyedMasterCount
       });
     }catch(e){
-      return fail('INVALID_OFFLINE_SIGNER_REGISTRY_OR_SOURCE: '+String(e.message||e));
+      return fail('INVALID_OFFLINE_SIGNER_REGISTRY_OR_SOURCE');
     }
   }
 }

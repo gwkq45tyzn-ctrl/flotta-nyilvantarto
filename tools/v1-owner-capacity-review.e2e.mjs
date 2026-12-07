@@ -108,6 +108,8 @@ try{
   const summaryText=readFileSync(await summaryDownload.path(),'utf8');
   const summary=JSON.parse(summaryText);
   assert.equal(summary.authorizedForImport,false);
+  assert.equal(summary.operationallyReady,false);
+  assert.equal(summary.allUncertainStatusesIndividuallyReviewed,false);
   assert.equal(summary.productionIamVerified,false);
   assert.equal(summary.newIndependentBackupRequired,true);
   assert.equal(summary.migrationOwnedReadDocuments,11);
@@ -198,6 +200,8 @@ try{
   assert.equal(shapeSummary.migrationOwnedReadDocuments,56);
   assert.equal(shapeSummary.migrationWithinAtomicReadBound,true);
   assert.equal(shapeSummary.authorizedForImport,false);
+  assert.equal(shapeSummary.operationallyReady,false);
+  assert.equal(shapeSummary.allUncertainStatusesIndividuallyReviewed,false);
   assert.equal(shapeSummary.newIndependentBackupRequired,true);
   assert.deepEqual(network,[],'Realistic shape-only review must remain completely offline');
   console.log('PASS [REAL CHROMIUM]: 12/14 anonymized Fleet shape, six explicit 70 reviews, three unknown kept, full rich roundtrip and 56/120 local bound, zero HTTP');
@@ -258,7 +262,26 @@ try{
       label+' must invalidate previous summary');
     assert.match(await page.locator('#message').innerText(),/elutasítva/i);
   }
+  // A lossy File.text() would replace this single invalid UTF-8 byte
+  // inside otherwise valid source metadata, silently changing the rich
+  // original before SHA/review. Strict decoding must DENY before rendering.
+  const invalidUtf8=Buffer.from(JSON.stringify(source()),'utf8');
+  const marker=Buffer.from('LOCAL_PRIVATE_CONTACT_CANARY','utf8');
+  const pos=invalidUtf8.indexOf(marker);
+  assert.ok(pos>0);
+  invalidUtf8[pos]=0xff;
+  await page.locator('#sourceFile').setInputFiles({
+    name:'corrupt-private-rich-source.json',mimeType:'application/json',
+    buffer:invalidUtf8
+  });
+  await page.waitForFunction(()=>!document.querySelector('#message')
+    .textContent.includes('ellenőrzése…'));
+  assert.equal(await page.locator('#reviewPanel').isHidden(),true,
+    'invalid UTF-8 private source must not be rendered or hashed');
+  assert.equal(await page.locator('#exportButton').isDisabled(),true);
+  assert.match(await page.locator('#message').innerText(),/elutasítva/i);
   assert.deepEqual(network,[],'hostile inputs must not cause network calls');
+  console.log('PASS DENY [REAL CHROMIUM]: corrupt UTF-8 private source fails before rich canonical SHA');
   console.log('PASS DENY [REAL CHROMIUM]: duplicate DA/plate, sealed/migrated, no active car, 30+ drivers, invalid history/JSON, reserved field; zero HTTP');
 }finally{
   await browser.close();
