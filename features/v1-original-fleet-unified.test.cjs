@@ -36,13 +36,14 @@ test('ORIGINAL complete Fleet remains intact with rich features and guarded clou
     '<script src="features/active-driver-assignment-v25.js"></script>'])
     assert.ok(fleet.includes(exact),'Missing original feature '+exact);
   // Keep the exact reviewed original rich Fleet HTML source pinned, including
-  // the narrowly scoped mandatory-service kilometer warning amendment.
+  // mandatory-service kilometer warnings PLUS reviewed current-main readonly
+  // editor preview and safe closure-bound service edit button amendment.
   // All other shared navigation remains provided by the bridge.
   const bytes=Buffer.from(fleet,'utf8');
   const blob=crypto.createHash('sha1')
     .update(Buffer.from('blob '+bytes.length+'\0','utf8'))
     .update(bytes).digest('hex');
-  assert.equal(blob,'acf57b157804ee9b14026ef388c0a354d66e517f');
+  assert.equal(blob,'20569f69140996939bd25d88f31e8875fd13ee05');
   assert.match(bridge,/function ensureUnifiedNavigation\(/);
   assert.match(bridge,/oldSetup.hidden=true/);
   assert.match(bridge,/PRESEAL_FLEET_READ_ONLY_UNTIL_TRUSTED_IMPORT/);
