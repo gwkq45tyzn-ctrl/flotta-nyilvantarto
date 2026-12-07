@@ -12,7 +12,7 @@ const end=html.indexOf('    function ensureDriverHistory(d) {',begin);
 assert.ok(begin>=0&&end>begin,'Original Fleet alert function anchors changed');
 const originalFunction=html.slice(begin,end);
 const makeRender=new Function('vehicles','fuelCards','drivers','document',
-  't','daysUntil','statusLabel',originalFunction+'\nreturn renderAlerts;');
+  't','daysUntil','statusLabel','currentLang',originalFunction+'\nreturn renderAlerts;');
 const vehicle=(km,due,extra={})=>({
   id:'synthetic-vehicle-1',rendszam:'KM-001',status:'aktiv',
   km,kovetkezoSzervizKm:due,...extra
@@ -22,7 +22,7 @@ const render=(v,daysUntil=()=>null)=>{
   const original=makeRender([v],[],[],{
     getElementById(id){assert.equal(id,'alerts');return container;}
   },key=>key==='insurance'?'Kötelező biztosítás':key,
-  daysUntil,status=>status);
+  daysUntil,status=>status,'hu');
   original();
   assert.deepEqual(v,before,'Original vehicle rich record may not be mutated');
   return container.innerHTML;
