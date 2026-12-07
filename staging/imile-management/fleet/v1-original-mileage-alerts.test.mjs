@@ -90,6 +90,11 @@ test('Current main service-km editor preview exists in original Fleet and is rea
 test('Oil-change mileage warning can open original vehicle editor directly',()=>{
   const out=render(vehicle(40000,40000));
   assert.match(out,/Szerviz km módosítása/);
-  assert.match(out,/editVehicle\('synthetic-vehicle-1'\)/);
+  assert.match(out,/data-service-edit-index="0"/);
+  assert.match(html,/button\.addEventListener\('click',\(\)=>editVehicle\(id\)\)/);
+  assert.doesNotMatch(out,/onclick="editVehicle/);
+  const hostile=render(vehicle(40000,40000,{id:"' onmouseover='alert(1)"}));
+  assert.match(hostile,/data-service-edit-index="0"/);
+  assert.doesNotMatch(hostile,/onmouseover=|onclick="editVehicle/);
   assert.match(html,/\['km','kovetkezoSzervizKm'\]\.forEach/);
 });
