@@ -12,7 +12,7 @@ const end=html.indexOf('    function ensureDriverHistory(d) {',begin);
 assert.ok(begin>=0&&end>begin,'Original Fleet alert function anchors changed');
 const originalFunction=html.slice(begin,end);
 const makeRender=new Function('vehicles','fuelCards','drivers','document',
-  't','daysUntil','statusLabel',originalFunction+'\nreturn renderAlerts;');
+  't','daysUntil','statusLabel','currentLang',originalFunction+'\nreturn renderAlerts;');
 const vehicle=(km,due,extra={})=>({
   id:'synthetic-vehicle-1',rendszam:'KM-001',status:'aktiv',
   km,kovetkezoSzervizKm:due,...extra
@@ -22,7 +22,7 @@ const render=(v,daysUntil=()=>null)=>{
   const original=makeRender([v],[],[],{
     getElementById(id){assert.equal(id,'alerts');return container;}
   },key=>key==='insurance'?'Kötelező biztosítás':key,
-  daysUntil,status=>status);
+  daysUntil,status=>status,'hu');
   original();
   assert.deepEqual(v,before,'Original vehicle rich record may not be mutated');
   return container.innerHTML;
@@ -60,4 +60,41 @@ test('Original dated expiry alerts coexist with mileage alert',()=>{
   assert.match(out,/Kötelező olajcsere/);
   assert.match(out,/Kötelező biztosítás/);
   assert.match(out,/2026-11-20/);
+});
+
+test('Current main service-km editor preview exists in original Fleet and is read-only',()=>{
+  const begin=html.indexOf('    function updateServiceKmPreview() {');
+  const end=html.indexOf('    function refresh() {',begin);
+  assert.ok(begin>=0&&end>begin,'Main service preview function absent or misplaced');
+  assert.match(html,/id="serviceKmPreview" role="status"/);
+  const functionText=html.slice(begin,end);
+  const runPreview=new Function('document','currentLang',
+    functionText+'\nreturn updateServiceKmPreview;');
+  const rendered=(km,due,lang='hu')=>{
+    const preview={textContent:'stale',style:{}};
+    const values={km:{value:km},kovetkezoSzervizKm:{value:due},
+      serviceKmPreview:preview};
+    const before=JSON.stringify({km,due});
+    runPreview({getElementById(id){return values[id];}},lang)();
+    assert.equal(JSON.stringify({km,due}),before,'Preview cannot mutate source fields');
+    return preview;
+  };
+  assert.match(rendered('39000','38000').textContent,/Szerviz esedékes, túllépés: 1.?000 km/);
+  assert.match(rendered('37500','38000').textContent,/500 km múlva/);
+  assert.match(rendered('37500','39000').textContent,/Következő szerviz 1.?500 km múlva/);
+  assert.match(rendered('39000','40000','en').textContent,/Service due in 1,000 km/);
+  for(const [km,due] of [['39000',''],['','40000'],['-1','40000'],
+    ['39000','0'],['abc','40000'],['39000','1.5']])
+    assert.equal(rendered(km,due).textContent,'','Invalid/unset value must show no invented due date');
+});
+test('Oil-change mileage warning can open original vehicle editor directly',()=>{
+  const out=render(vehicle(40000,40000));
+  assert.match(out,/Szerviz km módosítása/);
+  assert.match(out,/data-service-edit-index="0"/);
+  assert.match(html,/button\.addEventListener\('click',\(\)=>editVehicle\(id\)\)/);
+  assert.doesNotMatch(out,/onclick="editVehicle/);
+  const hostile=render(vehicle(40000,40000,{id:"' onmouseover='alert(1)"}));
+  assert.match(hostile,/data-service-edit-index="0"/);
+  assert.doesNotMatch(hostile,/onmouseover=|onclick="editVehicle/);
+  assert.match(html,/\['km','kovetkezoSzervizKm'\]\.forEach/);
 });

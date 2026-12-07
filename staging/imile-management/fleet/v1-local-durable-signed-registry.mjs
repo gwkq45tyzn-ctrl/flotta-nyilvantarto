@@ -1,3 +1,5 @@
+import {snapshotJsonData} from '../../../tools/v1-json-data-snapshot.mjs';
+import {createIndependentRegistryFloor} from '../../../tools/v1-independent-registry-floor.mjs';
 /**
  * DEMO ONLY: one real Firestore transaction advances/checks a ROOT-SIGNED
  * offline registry high-water shared across independent Node OS processes.
@@ -35,6 +37,32 @@ const denied=reason=>({
 const allowed=(reason,fields)=>({
   ...denied(reason),...fields,ok:true,reason
 });
+// Firestore errors and untrusted object getters can include private source
+// fragments, document paths or deployment details. Only explicitly authored,
+// static gate reasons may cross this public test-only API boundary.
+const SAFE_TRANSACTION_DENIALS=new Set([
+  'INDEPENDENT_REGISTRY_CHECKPOINT_DENIED',
+  'SIGNED_REGISTRY_EXPIRED_OR_NOT_YET_VALID',
+  'PERSISTED_HIGHWATER_TAMPERED_OR_UNTRUSTED',
+  'STALE_SIGNED_REGISTRY_AFTER_DURABLE_ADVANCE',
+  'SAME_SEQUENCE_SIGNED_REGISTRY_EQUIVOCATION',
+  'SIGNED_REVOCATION_SET_ROLLBACK_DENIED',
+  'NO_DURABLE_HIGHWATER',
+  'CANDIDATE_NOT_CURRENT_DURABLE_REGISTRY'
+]);
+const safeTransactionDenial=e=>{
+  let message=null;
+  try{
+    if(e!==null&&(typeof e==='object'||typeof e==='function')){
+      const descriptor=Object.getOwnPropertyDescriptor(e,'message');
+      if(descriptor&&Object.hasOwn(descriptor,'value')&&typeof descriptor.value==='string')
+        message=descriptor.value;
+    }
+  }catch{} // A hostile SDK/proxy error must never escape this denial boundary.
+  return SAFE_TRANSACTION_DENIALS.has(message)
+    ?'SIGNED_REGISTRY_HIGHWATER_TRANSACTION_DENIED: '+message
+    :'SIGNED_REGISTRY_HIGHWATER_TRANSACTION_DENIED';
+};
 const keyOf=b64=>{
   if(typeof b64!=='string'||b64.length<40||b64.length>1024||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)||
@@ -55,10 +83,11 @@ const safeEnv=(db,projectId)=>
   db?.app?.options?.projectId===projectId;
 
 export class LocalSignedRegistryHighwater {
+  #independentFloor;
   #db;#project;#root;#rootFingerprint;#audience;#minimum;
   constructor({db,projectId,rootPublicKeySpkiBase64,
     independentlyPinnedRootSha256,expectedRegistryAudience='demo-imile-v1-owner-registry',
-    minimumRegistrySequence=1}={}){
+    minimumRegistrySequence=1,independentRegistryPath,independentlyPinnedRegistrySha256}={}){
     if(!safeEnv(db,projectId))throw Error('LOCAL_DEMO_EMULATOR_REQUIRED');
     if(!DEMO.test(expectedRegistryAudience)||
        !Number.isSafeInteger(minimumRegistrySequence)||minimumRegistrySequence<1||
@@ -70,6 +99,7 @@ export class LocalSignedRegistryHighwater {
       Buffer.from(root.fingerprint,'hex'),
       Buffer.from(independentlyPinnedRootSha256,'hex')
     ))throw Error('ROOT_FINGERPRINT_MISMATCH');
+    this.#independentFloor=createIndependentRegistryFloor({independentRegistryPath,independentlyPinnedRegistrySha256});
     this.#db=db;this.#project=projectId;
     this.#root=root.key;this.#rootFingerprint=root.fingerprint;
     this.#audience=expectedRegistryAudience;this.#minimum=minimumRegistrySequence;
@@ -112,14 +142,18 @@ export class LocalSignedRegistryHighwater {
       if(now<p.notBeforeMs||now>=p.expiresAtMs)
         return denied('SIGNED_REGISTRY_EXPIRED_OR_NOT_YET_VALID');
       return {ok:true,payload:p,digest:sha(p)};
-    }catch(e){return denied('REGISTRY_CANONICALIZATION_ERROR: '+String(e.message||e))}
+    }catch{return denied('REGISTRY_CANONICALIZATION_ERROR')}
   }
   async #transaction(signed,mutate){
+    try{signed=snapshotJsonData(signed);}
+    catch{return denied('INVALID_SIGNED_REGISTRY_ENVELOPE');}
     const proof=this.#validate(signed);
     if(!proof.ok)return proof;
     try{
+      this.#independentFloor?.assertCurrentRegistry(signed);
       const p=proof.payload,docRef=doc(this.#db,PATH);
       const result=await runTransaction(this.#db,async tx=>{
+        this.#independentFloor?.assertCurrentRegistry(signed);
         const observed=await tx.get(docRef);
         const now=Date.now();
         if(now<p.notBeforeMs||now>=p.expiresAtMs)
@@ -173,7 +207,7 @@ export class LocalSignedRegistryHighwater {
         'DEMO_SIGNED_REGISTRY_PERSISTED_TRANSACTIONALLY_ONLY':
         'DEMO_SIGNED_REGISTRY_MATCHES_PERSISTED_HIGHWATER_ONLY',result);
     }catch(e){
-      return denied('SIGNED_REGISTRY_HIGHWATER_TRANSACTION_DENIED: '+String(e.message||e));
+      return denied(safeTransactionDenial(e));
     }
   }
   async adoptRootSignedRegistry(bundle){return this.#transaction(bundle,true)}

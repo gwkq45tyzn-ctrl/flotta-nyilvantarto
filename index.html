@@ -484,6 +484,7 @@
           <div class="form-group">
             <label>Következő szerviz (km)</label>
             <input type="number" id="kovetkezoSzervizKm" min="0">
+            <small id="serviceKmPreview" role="status" aria-live="polite" style="display:block;margin-top:.35rem;font-weight:650;"></small>
           </div>
           <div class="form-group">
             <label>Következő szerviz (dátum és idő)</label>
@@ -1783,7 +1784,10 @@
                 Aktuális: ${i.currentKm} km · Határ: ${i.serviceDueKm} km
               </small>
             </div>
-          </div>`;
+            <div class="actions" style="display:flex;gap:.45rem;align-items:center;">
+              <button type="button" class="secondary" data-service-edit-index="${alertIndex}">${currentLang==='en'?'Edit service mileage':'Szerviz km módosítása'}</button>
+            </div>
+          </div>`
         }
         const cls = i.days < 0 ? 'overdue' : (i.days <= 30 ? 'soon' : 'ok-date');
         const text = i.days < 0 ? `${t('overdue')} ${Math.abs(i.days)} ${t('daysAgo')}` : `${i.days} ${t('daysLater')}`;
@@ -1798,6 +1802,13 @@
           ${actions}
         </div>`;
       }).join('');
+      // Bind the numerical alert index to a closure, never interpolate an
+      // untrusted vehicle ID into an executable inline click handler.
+      for(const button of container.querySelectorAll?.('button[data-service-edit-index]')||[]){
+        const index=Number(button.getAttribute('data-service-edit-index'));
+        const id=items[index]?.id;
+        if(typeof id==='string')button.addEventListener('click',()=>editVehicle(id));
+      }
     }
 
     function ensureDriverHistory(d) {
@@ -2418,6 +2429,35 @@
       if (e.target.id === 'historyModal') closeHistoryModal();
     });
 
+    // Main-only live feedback: no source mutation, guessed calendar due date or write.
+    function updateServiceKmPreview() {
+      const preview=document.getElementById('serviceKmPreview');
+      if(!preview)return;
+      const parse=(id,min)=>{
+        const field=document.getElementById(id);
+        const raw=typeof field?.value==='string'?field.value.trim():'';
+        if(!raw)return null;
+        const value=Number(raw);
+        return Number.isSafeInteger(value)&&value>=min?value:null;
+      };
+      const actual=parse('km',0),due=parse('kovetkezoSzervizKm',1);
+      if(actual===null||due===null){preview.textContent='';return;}
+      const remaining=due-actual;
+      const amount=Math.abs(remaining).toLocaleString(currentLang==='en'?'en-GB':'hu-HU');
+      if(remaining<=0){
+        preview.textContent=(currentLang==='en'?'Service overdue by ':'Szerviz esedékes, túllépés: ')+amount+' km';
+        preview.style.color='#b91c1c';
+      }else if(remaining<=1000){
+        preview.textContent=(currentLang==='en'?'Service due in ':'Szerviz esedékes ')+
+          amount+' km'+(currentLang==='en'?'':' múlva');
+        preview.style.color='#b45309';
+      }else{
+        preview.textContent=(currentLang==='en'?'Next service in ':'Következő szerviz ')+
+          amount+' km'+(currentLang==='en'?'':' múlva');
+        preview.style.color='#64748b';
+      }
+    }
+
     function refresh() {
       renderStats();
       renderTable();
@@ -2433,6 +2473,7 @@
       document.getElementById('vehicleForm').reset();
       document.getElementById('editId').value = '';
       document.getElementById('modalTitle').textContent = 'Új jármű';
+      updateServiceKmPreview();
       if (id) {
         const v = vehicles.find(x => x.id === id);
         if (!v) return;
@@ -2457,6 +2498,7 @@
         document.getElementById('berletiSzerzodesLejarat').value = v.berletiSzerzodesLejarat || '';
         document.getElementById('currentDriver').value = v.currentDriver || '';
         document.getElementById('megjegyzes').value = v.megjegyzes || '';
+        updateServiceKmPreview();
       }
     }
 
@@ -2687,6 +2729,8 @@
     else document.getElementById('flottaUsername').focus();
     // Re-lock an expired session without requiring a page reload.
     setInterval(()=>fleetGateDisplay(),60000);
+    ['km','kovetkezoSzervizKm'].forEach(id =>
+      document.getElementById(id)?.addEventListener('input',updateServiceKmPreview));
     document.getElementById('search').addEventListener('input', () => {
       currentStatFilter = null;
       renderTable();

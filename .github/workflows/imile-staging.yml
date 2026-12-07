@@ -137,8 +137,8 @@ jobs:
         run: |
           # Compare the original full Fleet blob from the reviewed Grok+QA base,
           # not the older main (which predates the safe Firestore script order).
-          # Reviewed original full Flotta with #158 daily capacity editor; fixed blob pin.
-          test "$(git rev-parse HEAD:index.html)" = "acf57b157804ee9b14026ef388c0a354d66e517f"
+          # Reviewed original full Flotta with #158 capacity and safe service-km preview (#398).
+          test "$(git rev-parse HEAD:index.html)" = "20569f69140996939bd25d88f31e8875fd13ee05"
           node --check features/firestore-bridge.js
 
       - name: Szűkített Flotta + Depó V1 offline csomag – biztonsági regresszió
