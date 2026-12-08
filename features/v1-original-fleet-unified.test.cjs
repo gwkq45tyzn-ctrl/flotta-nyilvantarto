@@ -43,7 +43,7 @@ test('ORIGINAL complete Fleet remains intact with rich features and guarded clou
   const blob=crypto.createHash('sha1')
     .update(Buffer.from('blob '+bytes.length+'\0','utf8'))
     .update(bytes).digest('hex');
-  assert.equal(blob,'20569f69140996939bd25d88f31e8875fd13ee05');
+  assert.equal(blob,'28c58593d960eb01efdf8e5318603475687471fa');
   assert.match(bridge,/function ensureUnifiedNavigation\(/);
   assert.match(bridge,/oldSetup.hidden=true/);
   assert.match(bridge,/PRESEAL_FLEET_READ_ONLY_UNTIL_TRUSTED_IMPORT/);

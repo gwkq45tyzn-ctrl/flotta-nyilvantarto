@@ -17,12 +17,12 @@ const vehicle=(km,due,extra={})=>({
   id:'synthetic-vehicle-1',rendszam:'KM-001',status:'aktiv',
   km,kovetkezoSzervizKm:due,...extra
 });
-const render=(v,daysUntil=()=>null)=>{
+const render=(v,daysUntil=()=>null,lang='hu')=>{
   const before=structuredClone(v),container={innerHTML:''};
   const original=makeRender([v],[],[],{
     getElementById(id){assert.equal(id,'alerts');return container;}
   },key=>key==='insurance'?'Kötelező biztosítás':key,
-  daysUntil,status=>status,'hu');
+  daysUntil,status=>status,lang);
   original();
   assert.deepEqual(v,before,'Original vehicle rich record may not be mutated');
   return container.innerHTML;
@@ -97,4 +97,21 @@ test('Oil-change mileage warning can open original vehicle editor directly',()=>
   assert.match(hostile,/data-service-edit-index="0"/);
   assert.doesNotMatch(hostile,/onmouseover=|onclick="editVehicle/);
   assert.match(html,/\['km','kovetkezoSzervizKm'\]\.forEach/);
+});
+
+test('Current main service warning preserves bilingual status and edit controls without unsafe interpolated data',()=>{
+  const hu=render(vehicle(40000,39000));
+  assert.match(hu,/data-service-status-index="0"/);
+  assert.match(hu,/data-service-edit-index="0"/);
+  assert.match(hu,/option value="aktiv"/);
+  assert.match(hu,/option value="szerviz"/);
+  const en=render(vehicle(40000,39000),()=>null,'en');
+  assert.match(en,/Mandatory oil change \/ service \(km\)/);
+  assert.match(en,/1000 km overdue/);
+  assert.match(en,/Current: 40000 km · Limit: 39000 km/);
+  assert.match(en,/Edit service mileage/);
+  const hostile=render(vehicle(40000,39000,{id:"' onmouseover='alert(1)",rendszam:'<img src=x onerror=alert(1)>'}));
+  assert.match(hostile,/&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(hostile,/<img|onmouseover=|onclick="editVehicle|onchange="quickStatusChange/);
+  assert.doesNotMatch(html,/<script[^>]+service-mileage-alerts-v28\.js/);
 });

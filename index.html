@@ -903,6 +903,7 @@
       fleetGateLocale();
       fleetGateDisplay();
       refresh();
+      updateServiceKmPreview();
     }
 
     function applyTranslations() {
@@ -1771,23 +1772,31 @@
           </div>`;
         }
         if(i.type==='service-mileage'){
+          const en=currentLang==='en';
           const cls=i.remainingKm<=0?'overdue':i.remainingKm<=500?'soon':'ok-date';
           const label=i.remainingKm<0
-            ?(-i.remainingKm)+' km-rel túllépte'
-            :i.remainingKm===0?'Elérte a kötelező km-határt'
-              :i.remainingKm+' km múlva esedékes';
-          return `<div class="alert-item">
+            ?(en?(-i.remainingKm)+' km overdue':(-i.remainingKm)+' km-rel túllépte')
+            :i.remainingKm===0?(en?'Mandatory service due now':'Elérte a kötelező km-határt')
+              :(en?i.remainingKm+' km remaining':i.remainingKm+' km múlva esedékes');
+          const plate=String(i.rendszam??'').replace(/[&<>"']/g,char=>({
+            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+          })[char]);
+          return `<div class="alert-item" style="border-left:4px solid ${i.remainingKm<=0?'#dc2626':'#d97706'};">
             <div style="flex:1;">
-              <strong>${i.rendszam}</strong> — Kötelező olajcsere / szerviz (km)
+              <strong>${plate}</strong> — ${en?'Mandatory oil change / service (km)':'Kötelező olajcsere / szerviz (km)'}
               <span class="badge ${cls}">${label}</span>
               <small style="display:block;color:#6b7280;margin-top:0.25rem;">
-                Aktuális: ${i.currentKm} km · Határ: ${i.serviceDueKm} km
+                ${en?'Current':'Aktuális'}: ${i.currentKm} km · ${en?'Limit':'Határ'}: ${i.serviceDueKm} km
               </small>
             </div>
-            <div class="actions" style="display:flex;gap:.45rem;align-items:center;">
-              <button type="button" class="secondary" data-service-edit-index="${alertIndex}">${currentLang==='en'?'Edit service mileage':'Szerviz km módosítása'}</button>
+            <div class="actions" style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;">
+              <select aria-label="${t('status')}" data-service-status-index="${alertIndex}">
+                <option value="aktiv">${t('operationActive')}</option>
+                <option value="szerviz">${t('serviceInactive')}</option>
+              </select>
+              <button type="button" class="secondary" data-service-edit-index="${alertIndex}">${en?'Edit service mileage':'Szerviz km módosítása'}</button>
             </div>
-          </div>`
+          </div>`;
         }
         const cls = i.days < 0 ? 'overdue' : (i.days <= 30 ? 'soon' : 'ok-date');
         const text = i.days < 0 ? `${t('overdue')} ${Math.abs(i.days)} ${t('daysAgo')}` : `${i.days} ${t('daysLater')}`;
@@ -1808,6 +1817,29 @@
         const index=Number(button.getAttribute('data-service-edit-index'));
         const id=items[index]?.id;
         if(typeof id==='string')button.addEventListener('click',()=>editVehicle(id));
+      }
+      for(const select of container.querySelectorAll?.('select[data-service-status-index]')||[]){
+        const index=Number(select.getAttribute('data-service-status-index'));
+        const id=items[index]?.id;
+        const selectedVehicle=()=>vehicles.find(v=>v.id===id);
+        const sync=()=>{
+          const current=selectedVehicle();
+          if(!current){select.disabled=true;return;}
+          const status=String(current.status??'');
+          if(![...select.options].some(option=>option.value===status)){
+            const option=document.createElement('option');
+            option.value=status;option.textContent=statusLabel(status);
+            select.prepend(option);
+          }
+          select.value=status;
+        };
+        if(typeof id!=='string'){select.disabled=true;continue;}
+        sync();
+        select.addEventListener('change',()=>{
+          if(['aktiv','szerviz'].includes(select.value))quickStatusChange(id,select.value);
+          // Denied preseal/revoked writes cannot leave a false selected status.
+          if(select.isConnected)sync();
+        });
       }
     }
 
