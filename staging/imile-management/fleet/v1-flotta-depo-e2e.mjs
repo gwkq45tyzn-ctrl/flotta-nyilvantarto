@@ -747,10 +747,28 @@ try{
   await depotPage.reload({waitUntil:'domcontentloaded'});
   await depotPage.locator('#denied').waitFor({state:'visible',timeout:30000});
   console.log('PASS [B+E]: revoked user cannot access original Depot on reload');
-  await depotPage.goto(origin+'/staging/imile-management/index.html',{waitUntil:'domcontentloaded'});
-  await depotPage.locator('#denied').waitFor({state:'visible',timeout:30000});
-  assert.equal(await depotPage.locator('#menu').isVisible(),false);
-  console.log('PASS [REAL CHROMIUM]: revoked user cannot access Management menu or its operational links');
+  // Use the continuously ONLINE Fleet context. The other context just
+  // recovered from the deliberate offline test and could still be reconnecting.
+  // Verify a real server revocation, not a network-induced denial.
+  assert.equal((await serverRead('users/'+result.localId)).active,false);
+  const revokedHubPage=await ctxFleet.newPage();
+  revokedHubPage.on('pageerror',err=>errors.push('Revoked hub: '+String(err.message).slice(0,240)));
+  await revokedHubPage.goto(origin+'/staging/imile-management/index.html',{waitUntil:'domcontentloaded'});
+  try{
+    await revokedHubPage.locator('#denied').waitFor({state:'visible',timeout:30000});
+  }catch(err){
+    const visible=await revokedHubPage.evaluate(()=>['login','loading','denied','error','menu']
+      .filter(id=>document.getElementById(id)?.hidden===false));
+    console.error('REVOKED HUB QA FAILED: visible states',JSON.stringify(visible));
+    throw err;
+  }
+  assert.equal(await revokedHubPage.locator('#menu').isVisible(),false);
+  assert.equal(await revokedHubPage.locator('#fleetLink').isVisible(),false);
+  assert.equal(await revokedHubPage.locator('#depoLink').isVisible(),false);
+  assert.deepEqual(errors,[],'No new JavaScript exceptions during real hub revocation test');
+  assert.deepEqual(blockedCloud,[],'No real cloud access during real hub revocation test');
+  await revokedHubPage.close();
+  console.log('PASS [REAL CHROMIUM]: online server-revoked user cannot access Management menu or its operational links');
 
 
 

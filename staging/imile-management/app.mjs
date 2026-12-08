@@ -42,7 +42,12 @@ if (!ready) {
       show('menu');
     } catch(error) {
       if(revision!==authSequence)return;
-      console.error('Firebase profile verification failed',error);
+      // A server-side denial is an authorization failure, not a connection fault.
+      // Never show operational links on either branch.
+      if(error?.code==='permission-denied'||error?.code==='unauthenticated'){
+        show('denied'); return;
+      }
+      console.error('Firebase profile verification failed',error?.code||'unknown');
       fail('Nem sikerült ellenőrizni a hozzáférést. Ellenőrizd az internetkapcsolatot és a Firebase-szabályokat.');
     }
   },error=>{

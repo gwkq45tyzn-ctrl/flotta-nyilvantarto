@@ -65,6 +65,8 @@ assert.ok(menu.includes('href="../../index.html" id="fleetLink"'));
 assert.doesNotMatch(menu,/FLOTTA_GATE_USERS|password.*digest|SECRET_ACCESS_KEY/);
 assert.ok(entry.includes("getDocFromServer(doc(db,'users',user.uid))"));
 assert.ok(entry.includes('allowedProfile(profile)'));
+assert.ok(entry.includes("error?.code==='permission-denied'"));
+assert.ok(entry.includes("error?.code==='unauthenticated'"));
 assert.ok(entry.includes('onAuthStateChanged'));
 assert.ok(entry.includes('signInWithEmailAndPassword'));
 assert.ok(entry.includes("getAuth(firebase)"));
