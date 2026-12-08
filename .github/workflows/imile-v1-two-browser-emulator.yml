@@ -77,5 +77,5 @@ jobs:
       - name: Staging deployment remains disabled
         run: |
           # Reviewed full Flotta with capacity + safe service-km editor preview (#398).
-          test "$(git rev-parse HEAD:index.html)" = "28c58593d960eb01efdf8e5318603475687471fa"
+          test "$(git rev-parse HEAD:index.html)" = "3a2a2373c35847f8d334d41282aa199077e0e8c9"
           echo "Browser QA used localhost only; no Firebase deploy step exists."
