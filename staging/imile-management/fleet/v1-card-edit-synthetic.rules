@@ -1,0 +1,88 @@
+// LOCAL SYNTHETIC PROOF ONLY. Never deploy or merge into the live Rules.
+// Existing-card edit/tombstone contract; privileged seed ONLY; client create
+// is denied because Rules cannot validate a caller-selected hashed claim key.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowed() {
+      return request.auth != null && request.auth.uid == 'qa-card-owner'
+        && exists(/databases/$(database)/documents/qaCardMembers/qa-card-owner)
+        && get(/databases/$(database)/documents/qaCardMembers/qa-card-owner).data.active == true;
+    }
+    function cardPath(id) { return /databases/$(database)/documents/qaCardCurrent/$(id); }
+    function claimPath(id) { return /databases/$(database)/documents/qaCardClaims/$(id); }
+    function eventPath(id) { return /databases/$(database)/documents/qaCardEvents/$(id); }
+    function vehiclePath(id) { return /databases/$(database)/documents/qaCardVehicles/$(id); }
+    function validEventId(id) { return id is string && id.matches('^[A-Za-z0-9_-]{1,80}$'); }
+    function validVehicle(key) {
+      return key == null || (key is string && key.matches('^[A-Z0-9]{4,40}$')
+        && exists(vehiclePath(key)) && get(vehiclePath(key)).data.normalizedPlate == key);
+    }
+    function auditView(current) {
+      return {'vehicleKey':current.vehicleKey,'expiry':current.payload.expiry,
+        'limit':current.payload.limit,'status':current.payload.status};
+    }
+    function sameFields(map,keys) {
+      return map is map && map.keys().hasOnly(keys) && map.keys().hasAll(keys);
+    }
+    function validCurrent(before,after) {
+      return sameFields(after,['payload','vehicleKey'])
+        && after.payload is map
+        && after.payload.diff(before.payload).affectedKeys().hasOnly(['expiry','limit','note','status'])
+        && after.payload.expiry is string
+        && after.payload.expiry.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && after.payload.limit is string && after.payload.limit.size() <= 80
+        && after.payload.note is string && after.payload.note.size() <= 2000
+        && after.payload.status in ['aktiv','inaktiv','lezart','leallitott']
+        && validVehicle(after.vehicleKey);
+    }
+    function matchesEvent(e,b,a,id) {
+      return sameFields(e,['cardId','kind','beforeRevision','afterRevision','actorUid','at','before','after','noteChanged'])
+        && e.cardId == id && e.beforeRevision == b.revision && e.afterRevision == a.revision
+        && e.actorUid == request.auth.uid && e.at == request.time
+        && e.before == auditView(b.current) && e.after == auditView(a.current)
+        && e.noteChanged == (b.current.payload.note != a.current.payload.note)
+        && ((e.kind == 'edit' && a.lifecycle == 'imported')
+          || (e.kind == 'tombstone' && a.lifecycle == 'tombstoned'));
+    }
+    function validCardTransition(b,a,id) {
+      return sameFields(a,['stableCardId','revision','claimKey','source','current','lifecycle','lastEventId'])
+        && a.stableCardId == id && b.stableCardId == id
+        && a.source == b.source && a.claimKey == b.claimKey
+        && a.claimKey is string && a.claimKey.matches('^[a-f0-9]{64}$')
+        && exists(claimPath(a.claimKey)) && get(claimPath(a.claimKey)).data.stableCardId == id
+        && b.lifecycle == 'imported' && a.revision is int && a.revision == b.revision + 1
+        && validEventId(a.lastEventId) && a.lastEventId != b.lastEventId
+        && ((a.lifecycle == 'imported' && a.current != b.current
+             && validCurrent(b.current,a.current))
+          || (a.lifecycle == 'tombstoned' && a.current == b.current))
+        && !exists(eventPath(a.lastEventId)) && existsAfter(eventPath(a.lastEventId))
+        && matchesEvent(getAfter(eventPath(a.lastEventId)).data,b,a,id);
+    }
+    match /qaCardCurrent/{id} {
+      allow read: if allowed();
+      allow update: if allowed() && validCardTransition(resource.data,request.resource.data,id);
+      allow create, delete: if false;
+    }
+    match /qaCardEvents/{id} {
+      allow read: if allowed();
+      allow create: if allowed() && validEventId(id)
+        && request.resource.data.cardId is string
+        && exists(cardPath(request.resource.data.cardId))
+        && existsAfter(cardPath(request.resource.data.cardId))
+        && get(cardPath(request.resource.data.cardId)).data.lastEventId != id
+        && getAfter(cardPath(request.resource.data.cardId)).data.lastEventId == id
+        && getAfter(cardPath(request.resource.data.cardId)).data.revision
+             == get(cardPath(request.resource.data.cardId)).data.revision + 1
+        && matchesEvent(request.resource.data,
+             get(cardPath(request.resource.data.cardId)).data,
+             getAfter(cardPath(request.resource.data.cardId)).data,
+             request.resource.data.cardId);
+      allow update, delete: if false;
+    }
+    match /qaCardClaims/{id} { allow read: if allowed(); allow write: if false; }
+    match /qaCardVehicles/{id} { allow read: if allowed(); allow write: if false; }
+    match /qaCardArchive/{id} { allow read: if allowed(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
