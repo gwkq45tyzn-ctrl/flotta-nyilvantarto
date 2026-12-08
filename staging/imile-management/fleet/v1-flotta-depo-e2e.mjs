@@ -119,7 +119,8 @@ const sourceSha=createHash('sha256').update(JSON.stringify(fleetData)).digest('h
 fleetData.migrationSourceSha256=sourceSha;
 
 let env,server,browser;
-const errors=[],blockedCloud=[],servedLocalAssets=new Set();
+const errors=[],blockedCloud=[],blockedConnectivityProbes=[],servedLocalAssets=new Set();
+let offlineProbePhase=false;
 const emulatorInjectedPaths=new Set([
   '/features/firestore-bridge.js',
   '/depokapacitas/app.js',
@@ -213,7 +214,20 @@ try{
       const u=new URL(route.request().url());
       const allowedHost=['127.0.0.1','localhost','www.gstatic.com',
         'cdnjs.cloudflare.com'].includes(u.hostname);
-      if(!allowedHost){blockedCloud.push(u.origin);return route.abort();}
+      if(!allowedHost){
+        // Firestore WebChannel may test connectivity with a static image after
+        // the deliberate offline exercise (firebase-js-sdk #6777).
+        // BLOCK that exact GET image too; it is not an Auth/Firestore request.
+        // Never allow any Google host, different path or data request through.
+        if(offlineProbePhase&&u.protocol==='https:'&&u.hostname==='www.google.com'&&
+           u.pathname==='/images/cleardot.gif'&&route.request().method()==='GET'&&
+           route.request().resourceType()==='image'){
+          blockedConnectivityProbes.push('blocked SDK static connectivity image');
+          return route.abort();
+        }
+        blockedCloud.push(u.origin+u.pathname);
+        return route.abort();
+      }
       return route.continue();
     });
   }
@@ -728,6 +742,7 @@ try{
   console.log('PASS [B+E]: ACTUAL Depot booking transaction stores 70 after Fleet 80→70, earlier 80 snapshot intact');
 
   // A disconnected Depot may not present stale sealed masters as bookable.
+  offlineProbePhase=true;
   await ctxDepot.setOffline(true);
   await depotPage.waitForFunction(()=>{
     const badge=document.getElementById('liveIndicator');
@@ -768,6 +783,7 @@ try{
   assert.deepEqual(errors,[],'No new JavaScript exceptions during real hub revocation test');
   assert.deepEqual(blockedCloud,[],'No real cloud access during real hub revocation test');
   await revokedHubPage.close();
+  console.log('PASS [REAL CHROMIUM]: external SDK static connectivity probes blocked locally: '+blockedConnectivityProbes.length);
   console.log('PASS [REAL CHROMIUM]: online server-revoked user cannot access Management menu or its operational links');
 
 
@@ -777,6 +793,7 @@ try{
     document.body.classList.contains('flotta-locked'),
     null,{timeout:15000});
 
+  assert.deepEqual(blockedCloud,[],'No unrecognized external network requests in complete E2E');
   if(artifactMode){
     for(const required of ['/index.html','/features/firestore-bridge.js',
       '/depokapacitas/index.html','/depokapacitas/app.js',
