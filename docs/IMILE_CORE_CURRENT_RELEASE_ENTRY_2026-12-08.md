@@ -1,0 +1,9 @@
+# Flotta + Depó V1 – lezárási cél, 2026-12-08
+
+A meglévő fejlesztési ágon maradunk. A jelenlegi, eredeti Fleet Manager felületet és Firestore bridge-et használjuk; nincs új dizájn, Task Manager, kártya-CRUD vagy új modul. A #402–403 külön kísérleti ág, nem része ennek a kiadási jelöltnek.
+
+A teljes meglévő alkalmazás-csomag: `node staging/imile-management/build-v1-core.mjs`. A `candidate-imile-v1-core/` könyvtárban a belépési URL `/staging/imile-management/index.html`; a gyökér `/index.html` az eredeti teljes Flotta. Az alkalmazásmenü az eredeti Flottát és Depót nyitja, nem a prototípust és nem az átállás-ellenőrző oldalt. A korábbi `build-preview.mjs` külön, szándékosan korlátozott staging-ellenőrző csomag, **nem** ez a működő Flotta+Depó jelölt.
+
+A közös menü autentikált Chromium-próbája a valódi Management belépéstől az eredeti Fleet Managerhez navigál, a második böngésző az eredeti Fleet loginból visszamegy a közös menübe, majd megnyitja a Depót. Mindkét modul tényleges, helyi Firebase Auth/Firestore emulátort és a meglévő UI-t használja. A megőrzött teszt folytatja a forrás-paritás, jármű- és futármódosítás, kapacitás, foglalás, előzmények, szerviz státusz, offline/revoked tilalmak ellenőrzését. Kizárólag helyi szintetikus adatokkal, a kiadási csomag bájthash ellenőrzésével; az élő konfiguráció és a tényleges adatok nincsenek bizonyítva.
+
+A legacy Apps Script írás/olvasás nincs visszakapcsolva az integrált appban. A régi élő adatforrás és az új Firebase között hiteles forrás-, jogosultság- és átállási bizonyíték nélkül nem szabad hallgatólagosan adatot másolni vagy a védelmet kikapcsolni. A meglévő éles Flotta változatlan. Az éles hozzáférés, a hiteles forrás és a preseal utáni írási működés igazolása, valamint a tulajdonosi jóváhagyás még szükséges. A kiadási artifact továbbra NO-GO, nem automatikusan deployolható.

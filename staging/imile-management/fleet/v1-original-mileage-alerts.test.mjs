@@ -10,7 +10,11 @@ const html=readFileSync(root,'utf8');
 const begin=html.indexOf('    function renderAlerts() {');
 const end=html.indexOf('    function ensureDriverHistory(d) {',begin);
 assert.ok(begin>=0&&end>begin,'Original Fleet alert function anchors changed');
-const originalFunction=html.slice(begin,end);
+const helpersStart=html.indexOf('    function fleetMarkupText(value) {');
+const helpersEnd=html.indexOf('    function statusLabel(s) {',helpersStart);
+assert.ok(helpersStart>=0&&helpersEnd>helpersStart,'Original rich HTML encoding helpers');
+const helpers=html.slice(helpersStart,helpersEnd);
+const originalFunction=helpers+html.slice(begin,end);
 const makeRender=new Function('vehicles','fuelCards','drivers','document',
   't','daysUntil','statusLabel','currentLang',originalFunction+'\nreturn renderAlerts;');
 const vehicle=(km,due,extra={})=>({
@@ -114,4 +118,14 @@ test('Current main service warning preserves bilingual status and edit controls 
   assert.match(hostile,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(hostile,/<img|onmouseover=|onclick="editVehicle|onchange="quickStatusChange/);
   assert.doesNotMatch(html,/<script[^>]+service-mileage-alerts-v28\.js/);
+});
+
+test('rich markup encoding preserves text and event argument roundtrip',()=>{
+  const {fleetMarkupText,fleetMarkupArg}=new Function(helpers+'\nreturn {fleetMarkupText,fleetMarkupArg};')();
+  const raw="QA ' \" \\ <b> & \n \u2028";
+  const encoded=fleetMarkupArg(raw);
+  assert.doesNotMatch(encoded,/[<>"]/);
+  const decoded=encoded.replace(/&(?:amp|lt|gt|quot|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"}[x]));
+  assert.equal(new Function('return '+decoded)(),raw);
+  assert.equal(fleetMarkupText('<b>&"'), '&lt;b&gt;&amp;&quot;');
 });

@@ -136,7 +136,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Pin reviewed original Fleet HTML with main service mileage preview and safe V1 imports
-        run: test "$(git rev-parse HEAD:index.html)" = "28c58593d960eb01efdf8e5318603475687471fa"
+        run: test "$(git rev-parse HEAD:index.html)" = "3a2a2373c35847f8d334d41282aa199077e0e8c9"
       - name: Free local browser & pinned Firebase dependencies
         run: |
           npm ci --prefix staging/imile-management/fleet --ignore-scripts --no-audit --no-fund

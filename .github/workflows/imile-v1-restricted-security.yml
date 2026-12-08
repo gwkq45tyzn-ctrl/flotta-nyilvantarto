@@ -74,4 +74,4 @@ jobs:
         run: |
           test "$(git rev-parse HEAD:depokapacitas/firestore.rules)" = "0b9eba640f1ccdf33c92100d90205753548f6bb3"
           # Reviewed full original Flotta with the targeted mileage-oil-change warning; exact source blob pin.
-          test "$(git rev-parse HEAD:index.html)" = "28c58593d960eb01efdf8e5318603475687471fa"
+          test "$(git rev-parse HEAD:index.html)" = "3a2a2373c35847f8d334d41282aa199077e0e8c9"

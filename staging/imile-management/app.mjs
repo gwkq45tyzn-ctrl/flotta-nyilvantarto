@@ -42,7 +42,12 @@ if (!ready) {
       show('menu');
     } catch(error) {
       if(revision!==authSequence)return;
-      console.error('Firebase profile verification failed',error);
+      // A server-side denial is an authorization failure, not a connection fault.
+      // Never show operational links on either branch.
+      if(error?.code==='permission-denied'||error?.code==='unauthenticated'){
+        show('denied'); return;
+      }
+      console.error('Firebase profile verification failed',error?.code||'unknown');
       fail('Nem sikerült ellenőrizni a hozzáférést. Ellenőrizd az internetkapcsolatot és a Firebase-szabályokat.');
     }
   },error=>{
@@ -52,15 +57,16 @@ if (!ready) {
 
   $('loginForm').addEventListener('submit',async event=>{
     event.preventDefault();
+    const form=event.currentTarget; // Capture before the asynchronous Firebase login.
     $('loginError').textContent='';
     const button=$('loginSubmit');
     button.disabled=true;
     try{
-      const data=new FormData(event.currentTarget);
+      const data=new FormData(form);
       const loginEmail=loginEmailForUsername(data.get('username'));
       if (!loginEmail) throw new Error('Invalid login');
       await signInWithEmailAndPassword(auth,loginEmail,String(data.get('password')||''));
-      event.currentTarget.reset();
+      form.reset();
     }catch(error){
       console.error('Staging Firebase login failed',error?.code||'unknown');
       $('loginError').textContent='Sikertelen bejelentkezés. Ellenőrizd az adatokat és a hálózati kapcsolatot.';

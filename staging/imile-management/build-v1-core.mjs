@@ -211,6 +211,7 @@ try{
   // mistaken for a signed deployment permission.
   writeFileSync(join(target,'V1_QA_ONLY_NO_RELEASE.json'),JSON.stringify({
     status:'BLOCKED',purpose:'OFFLINE REVIEW ARTIFACT ONLY – NOT DEPLOYABLE',
+    entryPath:'staging/imile-management/index.html',
     originalFleetSha256:included.get('index.html'),
     componentScope:['original-fleet','core-depot','shared-auth-frontend'],
     excluded:['OFD','In-Hub','reporting','Attendance PWA','courier','photo','Fleet prototype'],
@@ -219,6 +220,7 @@ try{
     liveTwoPcVerified:false,migrationAuthorized:false,ownerReleaseApproved:false
   },null,2)+'\n');
   console.log('PASS: V1 core source-only review artifact; original Fleet hash '+included.get('index.html'));
+  console.log('Management entry: /staging/imile-management/index.html (original Fleet and Depot)');
   console.log('NO-GO: no Firebase deployment, no live account, no migration or real data');
 }catch(error){
   rmSync(target,{recursive:true,force:true});

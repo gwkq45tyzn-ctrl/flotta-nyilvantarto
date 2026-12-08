@@ -205,6 +205,66 @@ try{
   assert.match(counters.soonTitle,/1000 km/);
   assert.equal(counters.unchanged,true,'Stats and modal lists must remain read-only');
   console.log('PASS [REAL CHROMIUM]: original Fleet stat counters and click-through lists include oil-change km exactly once per vehicle without data mutation');
+  // Transient, synthetic rich markup is data even in the original views.
+  // Never send these fixtures to local persistence or Firestore.
+  const markup=await page.evaluate(()=>{
+    const originals={vehicles,drivers,fuelCards,contacts};
+    const before=JSON.stringify(snapshot()),pending=localStorage.getItem('flotta_pending_v16');
+    const marker='<span data-qa-rich-injected="1">QA rich text</span>';
+    const hostileId="qa-'\"\\-id";
+    const results=[];
+    function check(id){
+      const host=document.getElementById(id);
+      results.push({id,literal:host?.textContent?.includes(marker)===true,
+        injected:host?.querySelector('[data-qa-rich-injected]')!==null});
+    }
+    const originalEdit=window.editCard;
+    let clickedId=null,selectRoundtrip=false;
+    try{
+      vehicles=[{id:hostileId,rendszam:marker,gyartmany:marker,modell:'QA',status:'aktiv',
+        km:40000,kovetkezoSzervizKm:39000,muszakiLejarat:'2020-01-01',
+        megjegyzes:marker,history:[{id:'qa-history',type:'atadas',who:marker,note:marker,date:'2020-01-01'}]}];
+      drivers=[{id:'qa-driver',name:marker,daCode:'QA0001',status:'aktiv',agency:marker,
+        phone:marker,licenseExpiry:'2020-01-01',note:marker,history:[{type:'note',date:'2020-01-01',note:marker}]}];
+      fuelCards=[{id:hostileId,number:marker,provider:marker,vehicle:marker,
+        expiry:'2020-01-01',limit:marker,status:'aktiv',note:marker}];
+      contacts=[{id:'qa-contact',ceg:marker,nev:marker,telefon:marker}];
+      renderCards();check('cardTable');
+      // Click only an inert local callback, never the real card mutation.
+      window.editCard=id=>{clickedId=id;};
+      document.querySelector('#cardTable button[onclick^="editCard"]')?.click();
+      window.editCard=originalEdit;
+      renderDrivers();check('driverTable');
+      renderAlerts();check('alerts');
+      showContacts();check('filterModalContent');
+      showCardsList();check('filterModalContent');
+      showDriversList();check('filterModalContent');
+      filterByStat('all');check('filterModalContent');
+      showReports();check('reportsContent');
+      showDriverHistory('qa-driver');check('historyContent');
+      showHistory(hostileId);check('historyContent');
+      populateSelects();
+      selectRoundtrip=[...document.getElementById('cardVehicle').options].some(o=>o.value===marker&&o.textContent.includes(marker));
+    }finally{
+      window.editCard=originalEdit;
+      ({vehicles,drivers,fuelCards,contacts}=originals);
+      for(const id of ['filterModal','reportsModal','historyModal'])document.getElementById(id)?.classList.remove('active');
+      refresh();
+    }
+    return {results,clickedId,expectedId:hostileId,selectRoundtrip,
+      unchanged:JSON.stringify(snapshot())===before,
+      pendingUnchanged:localStorage.getItem('flotta_pending_v16')===pending};
+  });
+  assert.equal(markup.results.length,10);
+  for(const item of markup.results){
+    assert.equal(item.injected,false,'Stored rich record must not become HTML: '+item.id);
+    assert.equal(item.literal,true,'Rich text must remain visible as text: '+item.id);
+  }
+  assert.equal(markup.clickedId,markup.expectedId,'Encoded original inline handler preserves exact ID');
+  assert.equal(markup.selectRoundtrip,true,'Option display and value preserve raw rich data');
+  assert.equal(markup.unchanged,true);
+  assert.equal(markup.pendingUnchanged,true);
+  console.log('PASS [REAL CHROMIUM]: original rich archive, reports, history, alerts and selectors treat stored markup as text, exact ID preserved, no mutation');
   // Browser-level proof that the integrated bridge intercepts the ORIGINAL
   // importData handler BEFORE FileReader can replace live source arrays.
   // The import is synthetic, in-memory only; no cloud or local persistence.

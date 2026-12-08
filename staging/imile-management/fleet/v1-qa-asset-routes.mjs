@@ -5,7 +5,8 @@
 const SCRIPT_OR_STYLE=/^\/(?:features|depokapacitas|staging\/imile-management)\/[A-Za-z0-9/_-]+\.(?:js|mjs|css)$/;
 const DEPOT_HTML=new Set([
   '/depokapacitas/parcel-preview.html',
-  '/staging/imile-management/cutover.html'
+  '/staging/imile-management/cutover.html',
+  '/staging/imile-management/index.html'
 ]);
 
 export function qaAssetAllowed(pathname){

@@ -27,7 +27,7 @@ jobs:
           java-version: '21'
       - name: Original full Fleet file pin and local-only controls
         run: |
-          test "$(git rev-parse HEAD:index.html)" = "28c58593d960eb01efdf8e5318603475687471fa"
+          test "$(git rev-parse HEAD:index.html)" = "3a2a2373c35847f8d334d41282aa199077e0e8c9"
           echo "Testing exact PR HEAD $(git rev-parse HEAD), local emulator only"
       - name: Install lockfile-pinned Firebase and free test-only Chromium
         run: |
