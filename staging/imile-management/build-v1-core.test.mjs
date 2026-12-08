@@ -20,6 +20,8 @@ test('offline narrow V1 QA bundle preserves original Fleet and excludes deferred
     assert.deepEqual(candidateFleet,rawFleet,'Original Fleet source must not change');
     const gate=JSON.parse(readFileSync(join(dest,'V1_QA_ONLY_NO_RELEASE.json'),'utf8'));
     assert.equal(gate.status,'BLOCKED');
+    assert.equal(gate.entryPath,'staging/imile-management/index.html');
+    assert.ok(gate.files.includes(gate.entryPath));
     assert.equal(gate.ownerReleaseApproved,false);
     assert.equal(gate.liveTwoPcVerified,false);
     assert.equal(gate.originalFleetSha256,sha(rawFleet));

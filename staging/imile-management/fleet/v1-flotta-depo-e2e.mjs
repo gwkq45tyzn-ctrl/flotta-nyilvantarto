@@ -21,8 +21,8 @@ const email='imilemanagement@imile-management-staging.firebaseapp.com';
 const password='QaOnly'+randomBytes(16).toString('hex')+'#';
 const originalRoot=new URL('../../../',import.meta.url);
 const artifactMode=process.env.IMILE_CORE_ARTIFACT==='1';
-// Artifact mode serves byte-identical bundled files EXCEPT three explicitly
-// identified Firebase modules, which are transformed in memory to target LOCAL
+// Artifact mode serves byte-identical bundled files EXCEPT four explicitly
+// identified Firebase modules (including the shared menu), transformed in memory to target LOCAL
 // emulators. Verify the actual response bytes separately; this does NOT test
 // the production Firebase configuration or its real IAM/trust boundary.
 // Rules/test fixtures remain separate and NEVER packaged.
@@ -91,6 +91,15 @@ const localDepotApp=
     "\n  connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});"+
     "\n  connectFirestoreEmulator(db,'127.0.0.1',8787);");
 assert.ok(localDepotApp.includes("connectFirestoreEmulator(db,'127.0.0.1',8787)"));
+const hubRaw=await readFile(new URL('staging/imile-management/app.mjs',root),'utf8');
+const hubInit='const auth=getAuth(firebase), db=getFirestore(firebase);';
+assert.ok(hubRaw.includes(hubInit),'Original shared hub Firebase init changed: STOP');
+const localHubApp=
+  "import {connectAuthEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';\n"+
+  "import {connectFirestoreEmulator} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';\n"+
+  hubRaw.replace(hubInit,hubInit+
+    "\n  connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});"+
+    "\n  connectFirestoreEmulator(db,'127.0.0.1',8787);");
 const localDepotConfig=
   "export const firebaseConfig = {apiKey:'fake-api-key',authDomain:'localhost',"+
   "projectId:'demo-imile-qa',appId:'1:123:web:local-depot'};";
@@ -114,7 +123,8 @@ const errors=[],blockedCloud=[],servedLocalAssets=new Set();
 const emulatorInjectedPaths=new Set([
   '/features/firestore-bridge.js',
   '/depokapacitas/app.js',
-  '/depokapacitas/firebase-config.js'
+  '/depokapacitas/firebase-config.js',
+  '/staging/imile-management/app.mjs'
 ]);
 const servedInjectedHashes=new Map();
 const servedUnmodifiedHashes=new Map();
@@ -162,6 +172,7 @@ try{
       if(pathname==='/features/firestore-bridge.js')source=localBridge;
       else if(pathname==='/depokapacitas/app.js')source=localDepotApp;
       else if(pathname==='/depokapacitas/firebase-config.js')source=localDepotConfig;
+      else if(pathname==='/staging/imile-management/app.mjs')source=localHubApp;
       else source=await readFile(new URL('.'+pathname,root),'utf8');
       if(artifactMode){
         const relative=pathname.slice(1);
@@ -208,19 +219,36 @@ try{
   }
   const flottaPage=await ctxFleet.newPage();
   const depotPage=await ctxDepot.newPage();
-  for(const [label,page] of [['Flotta',flottaPage],
-    ['Depo pre-auth session',depotPage]]){
-    page.on('pageerror',e=>errors.push(label+': '+String(e.message).slice(0,240)));
-    await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>typeof window.fleetSimpleLogin==='function'
-      && String(window.fleetSimpleLogin).includes('signInWithEmailAndPassword'),
-      null,{timeout:30000});
-    await page.locator('#flottaUsername').fill('imilemanagement');
-    await page.locator('#flottaPassword').fill(password);
-    await page.locator('#flottaLoginSubmit').click();
-    await page.waitForFunction(()=>!document.body.classList.contains('flotta-locked'),
-      null,{timeout:45000});
-  }
+  for(const [label,page] of [['Flotta',flottaPage],['Depo',depotPage]])
+    page.on('pageerror',err=>errors.push(label+': '+String(err.message).slice(0,240)));
+
+  // Start at the REAL Management login and click the existing Fleet link.
+  // The page must use real Firebase Auth persistence, not a bypassed UI.
+  await flottaPage.goto(origin+'/staging/imile-management/index.html',{waitUntil:'domcontentloaded'});
+  await flottaPage.locator('#login').waitFor({state:'visible',timeout:30000});
+  assert.equal(await flottaPage.locator('#menu').isVisible(),false);
+  await flottaPage.locator('#loginForm input[name="username"]').fill('imilemanagement');
+  await flottaPage.locator('#loginForm input[name="password"]').fill(password);
+  await flottaPage.locator('#loginSubmit').click();
+  await flottaPage.locator('#menu').waitFor({state:'visible',timeout:45000});
+  assert.match(await flottaPage.locator('#userSummary').textContent(),/SYNTHETIC FLEET ADMIN/);
+  assert.equal(await flottaPage.locator('#loginError').textContent(),'');
+  assert.equal(await flottaPage.locator('#fleetMasterLink').isVisible(),false);
+  assert.equal(await flottaPage.locator('#fleetLink').getAttribute('href'),'../../index.html');
+  await Promise.all([flottaPage.waitForURL(origin+'/index.html'),flottaPage.locator('#fleetLink').click()]);
+  await flottaPage.waitForFunction(()=>!document.body.classList.contains('flotta-locked'),
+    null,{timeout:45000});
+  console.log('PASS [REAL CHROMIUM]: Management login -> original Fleet link -> same Firebase session; no prototype or cutover detour');
+
+  // Keep the original Fleet's own login covered in the second browser.
+  await depotPage.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
+  await depotPage.waitForFunction(()=>typeof window.fleetSimpleLogin==='function'
+    && String(window.fleetSimpleLogin).includes('signInWithEmailAndPassword'),null,{timeout:30000});
+  await depotPage.locator('#flottaUsername').fill('imilemanagement');
+  await depotPage.locator('#flottaPassword').fill(password);
+  await depotPage.locator('#flottaLoginSubmit').click();
+  await depotPage.waitForFunction(()=>!document.body.classList.contains('flotta-locked'),
+    null,{timeout:45000});
   console.log('PASS [B+E]: two isolated signed-in original Fleet sessions; Depot session prepared via real Firebase Auth');
   // The original Fleet real DOM (not prototype or a test-local rewrite)
   // must display the required oil-change warning from the full-rich archive.
@@ -242,7 +270,13 @@ try{
 
   // Same second browser context, authenticated via a real Fleet login before
   // navigating to the original Depot UI. No fake shell/document injection.
-  await depotPage.goto(origin+'/depokapacitas/index.html',{waitUntil:'domcontentloaded'});
+  await depotPage.locator('#flottaUnifiedLinks a[href="./staging/imile-management/index.html"]').waitFor({state:'visible',timeout:30000});
+  await Promise.all([depotPage.waitForURL(origin+'/staging/imile-management/index.html'),
+    depotPage.locator('#flottaUnifiedLinks a[href="./staging/imile-management/index.html"]').click()]);
+  await depotPage.locator('#menu').waitFor({state:'visible',timeout:35000});
+  assert.equal(await depotPage.locator('#depoLink').getAttribute('href'),'../../depokapacitas/index.html');
+  await Promise.all([depotPage.waitForURL(origin+'/depokapacitas/index.html'),depotPage.locator('#depoLink').click()]);
+  console.log('PASS [REAL CHROMIUM]: original Fleet -> common menu -> original Depot link with existing authenticated session');
   try{
     await depotPage.locator('#shell').waitFor({state:'visible',timeout:35000});
   }catch(error){
@@ -713,6 +747,10 @@ try{
   await depotPage.reload({waitUntil:'domcontentloaded'});
   await depotPage.locator('#denied').waitFor({state:'visible',timeout:30000});
   console.log('PASS [B+E]: revoked user cannot access original Depot on reload');
+  await depotPage.goto(origin+'/staging/imile-management/index.html',{waitUntil:'domcontentloaded'});
+  await depotPage.locator('#denied').waitFor({state:'visible',timeout:30000});
+  assert.equal(await depotPage.locator('#menu').isVisible(),false);
+  console.log('PASS [REAL CHROMIUM]: revoked user cannot access Management menu or its operational links');
 
 
 
@@ -724,7 +762,8 @@ try{
   if(artifactMode){
     for(const required of ['/index.html','/features/firestore-bridge.js',
       '/depokapacitas/index.html','/depokapacitas/app.js',
-      '/depokapacitas/style.css'])
+      '/depokapacitas/style.css','/staging/imile-management/index.html',
+      '/staging/imile-management/app.mjs','/staging/imile-management/session-policy.mjs'])
       assert.ok(servedLocalAssets.has(required),
         'Actual browser never requested required emitted artifact: '+required);
     // Pure Fleet warning schema is REQUIRED by Depot's central-alerts.mjs.
@@ -740,11 +779,11 @@ try{
       'Required pure Fleet alert schema not served to the actual Depot browser');
     assert.deepEqual([...servedInjectedHashes.keys()].sort(),
       [...emulatorInjectedPaths].sort(),
-      'All and only the three explicitly declared Firebase modules must be emulator-injected');
+      'All and only the four explicitly declared Firebase modules must be emulator-injected');
     assert.ok(servedUnmodifiedHashes.size>0,
       'At least one browser asset must be served byte-identical to the hashed artifact');
     console.log('PASS [B+E]: emitted Fleet+Depot artifact file hashes verified; '+servedUnmodifiedHashes.size+
-      ' browser-served assets match emitted bytes; exactly 3 Firebase modules were explicitly emulator-injected and response-hashed (NOT byte-identical to emitted artifact); authenticated 2-browser local-emulator Fleet/Depot E2E, 80→70 booking, offline/revoked denial. NOT production config/IAM proof.');
+      ' browser-served assets match emitted bytes; exactly 4 Firebase modules were explicitly emulator-injected and response-hashed (NOT byte-identical to emitted artifact); authenticated 2-browser local-emulator Fleet/Depot E2E, 80→70 booking, offline/revoked denial. NOT production config/IAM proof.');
   }
 }finally{
   if(browser)await browser.close();

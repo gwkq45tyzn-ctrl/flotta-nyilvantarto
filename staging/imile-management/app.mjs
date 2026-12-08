@@ -52,15 +52,16 @@ if (!ready) {
 
   $('loginForm').addEventListener('submit',async event=>{
     event.preventDefault();
+    const form=event.currentTarget; // Capture before the asynchronous Firebase login.
     $('loginError').textContent='';
     const button=$('loginSubmit');
     button.disabled=true;
     try{
-      const data=new FormData(event.currentTarget);
+      const data=new FormData(form);
       const loginEmail=loginEmailForUsername(data.get('username'));
       if (!loginEmail) throw new Error('Invalid login');
       await signInWithEmailAndPassword(auth,loginEmail,String(data.get('password')||''));
-      event.currentTarget.reset();
+      form.reset();
     }catch(error){
       console.error('Staging Firebase login failed',error?.code||'unknown');
       $('loginError').textContent='Sikertelen bejelentkezés. Ellenőrizd az adatokat és a hálózati kapcsolatot.';
