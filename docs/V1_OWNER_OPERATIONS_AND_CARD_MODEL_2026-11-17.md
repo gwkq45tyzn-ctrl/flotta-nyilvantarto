@@ -145,3 +145,9 @@ This document does not enable card CRUD or claim full original Fleet feature
 parity. Actual IAM/UID and writer isolation remain unverified. Privileged Admin
 writers can bypass Rules/audit documents: independent trust boundaries and writer
 freeze still apply. Writable card parity remains an explicit S6 release blocker.
+
+## 2026-12-08: proposed offline card source review
+
+A new local read-only inspector and source-bound preview (`tools/v1-fuel-card-source-review.mjs`) separates exact assignment matches, normalized-only candidates and unresolved references. It rejects duplicate source IDs, folded provider/number collisions, unsupported values and unknown statuses. Every row must be explicitly reviewed; an unresolved reference can be intentionally unassigned (null) or explicitly assigned to an existing canonical vehicle key. The original source row and all unknown nested properties are retained in a separate immutable provenance payload. No automatic repair. The proposed ASCII-fold identity contract is a testable conservative **proposal**, not owner-approved policy; the actual allowed fields, identity/replacement/lifecycle policy and roles remain unapproved. No private source hashes or card fields may be logged or committed. The CLI outputs only static codes and counts; the library's private preview is never a cloud writer or authorization. Existing archive protections and Rules remain untouched.
+
+Read-only diagnostics: `node tools/v1-fuel-card-source-review.mjs --source /private/original.json`. A separate private review object can be checked using `--review /private/review.json`; exact keys are sourceSha256, proposedPolicy, decisions; each decision has id, vehicleKey (existing canonical key or explicit null), reviewed:true. These flags are not authenticated owner approval. Do not copy private preview or input into GitHub/CI.
