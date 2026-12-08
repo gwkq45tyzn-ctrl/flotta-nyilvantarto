@@ -1292,6 +1292,20 @@
       return `<span class="badge ok-date">${days} ${t('days')}</span>`;
     }
 
+    // Imported rich records are DATA, not trusted HTML or executable event code.
+    function fleetMarkupText(value) {
+      return String(value??'').replace(/[&<>"']/g,char=>({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[char]);
+    }
+    function fleetMarkupArg(value) {
+      // Preserve the exact string argument, including quotes and backslashes.
+      // Encode the JavaScript string FIRST, then escape its HTML attribute.
+      const quoted="'"+String(value??'').replace(/[\u0000-\u001f\u007f\u2028\u2029\\']/g,
+        char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'))+"'";
+      return fleetMarkupText(quoted);
+    }
+
     function statusLabel(s) {
       const map = {
         aktiv: t('statusAktiv'),
@@ -1361,9 +1375,9 @@
               <tbody>
                 ${contacts.map(c => `
                   <tr>
-                    <td><strong>${c.ceg || '—'}</strong></td>
-                    <td>${c.nev || '—'}</td>
-                    <td><a href="tel:${c.telefon}">${c.telefon || '—'}</a></td>
+                    <td><strong>${fleetMarkupText(c.ceg || '—')}</strong></td>
+                    <td>${fleetMarkupText(c.nev || '—')}</td>
+                    <td><a href="tel:${fleetMarkupText(c.telefon)}">${fleetMarkupText(c.telefon || '—')}</a></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1395,11 +1409,11 @@
               <tbody>
                 ${fuelCards.map(c => `
                   <tr>
-                    <td><strong>${c.number}</strong></td>
-                    <td>${c.provider || '—'}</td>
-                    <td>${c.vehicle || '—'}</td>
+                    <td><strong>${fleetMarkupText(c.number)}</strong></td>
+                    <td>${fleetMarkupText(c.provider || '—')}</td>
+                    <td>${fleetMarkupText(c.vehicle || '—')}</td>
                     <td>${dateBadge(c.expiry)}</td>
-                    <td>${c.limit || '—'}<br><span class="badge ${c.status === 'aktiv' ? 'ok' : 'leallitott'}">${c.status === 'aktiv' ? t('statusAktiv') : t('statusLeallitott')}</span></td>
+                    <td>${fleetMarkupText(c.limit || '—')}<br><span class="badge ${c.status === 'aktiv' ? 'ok' : 'leallitott'}">${c.status === 'aktiv' ? t('statusAktiv') : t('statusLeallitott')}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1433,13 +1447,13 @@
               <tbody>
                 ${drivers.map(d => `
                   <tr>
-                    <td><strong>${d.name}</strong></td>
-                    <td><code>${d.daCode||"—"}</code></td>
-                    <td style="max-width:230px;white-space:normal;">${d.agency||"—"}</td>
-                    <td>${d.phone || '—'}</td>
+                    <td><strong>${fleetMarkupText(d.name)}</strong></td>
+                    <td><code>${fleetMarkupText(d.daCode||"—")}</code></td>
+                    <td style="max-width:230px;white-space:normal;">${fleetMarkupText(d.agency||"—")}</td>
+                    <td>${fleetMarkupText(d.phone || '—')}</td>
                     <td>${dateBadge(d.licenseExpiry)}</td>
-                    <td><span class="badge ${d.status === 'aktiv' ? 'ok' : 'leallitott'}">${driverStatusLabel(d.status)}</span></td>
-                    <td>${d.since || '—'}</td>
+                    <td><span class="badge ${d.status === 'aktiv' ? 'ok' : 'leallitott'}">${fleetMarkupText(driverStatusLabel(d.status))}</span></td>
+                    <td>${fleetMarkupText(d.since || '—')}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1501,15 +1515,15 @@
                   const dateInfo = v.currentSince ? new Date(v.currentSince).toLocaleString(currentLang === 'en' ? 'en-GB' : 'hu-HU') : (v.statusSince || '—');
                   return `
                   <tr>
-                    <td><strong>${v.rendszam}</strong></td>
-                    <td>${v.gyartmany || ''} ${v.modell || ''}</td>
-                    <td><span class="badge ${v.status}">${statusLabel(v.status)}</span></td>
-                    <td>${v.helyszin || '—'}</td>
-                    ${showDriver ? `<td>${driverName}</td><td>${dateInfo}</td>` : ''}
+                    <td><strong>${fleetMarkupText(v.rendszam)}</strong></td>
+                    <td>${fleetMarkupText(v.gyartmany || '')} ${fleetMarkupText(v.modell || '')}</td>
+                    <td><span class="badge ${fleetMarkupText(v.status)}">${fleetMarkupText(statusLabel(v.status))}</span></td>
+                    <td>${fleetMarkupText(v.helyszin || '—')}</td>
+                    ${showDriver ? `<td>${fleetMarkupText(driverName)}</td><td>${fleetMarkupText(dateInfo)}</td>` : ''}
                     <td>${dateBadge(v.biztositasLejarat)}</td>
                     <td>${dateBadge(v.muszakiLejarat)}</td>
                     <td>${dateBadge(v.berletiSzerzodesLejarat)}</td>
-                    <td>${card ? card.number + '<br><small>' + (card.provider || '') + '</small>' : '—'}</td>
+                    <td>${card ? fleetMarkupText(card.number) + '<br><small>' + fleetMarkupText(card.provider || '') + '</small>' : '—'}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -1555,26 +1569,26 @@
 
       tbody.innerHTML = filtered.map(v => `
         <tr>
-          <td><strong>${v.rendszam}</strong></td>
-          <td>${v.gyartmany || '—'} ${v.modell || ''}</td>
-          <td>${v.currentDriver || '—'}</td>
-          <td>${v.berbeado || '—'}</td>
+          <td><strong>${fleetMarkupText(v.rendszam)}</strong></td>
+          <td>${fleetMarkupText(v.gyartmany || '—')} ${fleetMarkupText(v.modell || '')}</td>
+          <td>${fleetMarkupText(v.currentDriver || '—')}</td>
+          <td>${fleetMarkupText(v.berbeado || '—')}</td>
           <td>${dateBadge(v.berletiSzerzodesLejarat)}</td>
           <td>${v.gumicsere === 'igen' ? '<span class="badge ok">Igen</span>' : v.gumicsere === 'nem' ? '<span class="badge leallitott">Nem</span>' : '—'}</td>
-          <td style="font-size:0.8rem;">${v.alvazszam || '—'}</td>
-          <td><select aria-label="${t('status')} – ${v.rendszam}" onchange="quickStatusChange('${v.id}',this.value)" style="padding:.4rem;border:1px solid #cbd5e1;border-radius:8px;min-width:155px;background:${v.status==='szerviz'?'#fef3c7':'#dcfce7'}">
-   ${!['aktiv','szerviz'].includes(v.status)?`<option value="${v.status}" selected>${statusLabel(v.status)}</option>`:''}
+          <td style="font-size:0.8rem;">${fleetMarkupText(v.alvazszam || '—')}</td>
+          <td><select aria-label="${t('status')} – ${fleetMarkupText(v.rendszam)}" onchange="quickStatusChange(${fleetMarkupArg(v.id)},this.value)" style="padding:.4rem;border:1px solid #cbd5e1;border-radius:8px;min-width:155px;background:${v.status==='szerviz'?'#fef3c7':'#dcfce7'}">
+   ${!['aktiv','szerviz'].includes(v.status)?`<option value="${fleetMarkupText(v.status)}" selected>${fleetMarkupText(statusLabel(v.status))}</option>`:''}
    <option value="aktiv" ${v.status==='aktiv'?'selected':''}>${t('operationActive')}</option>
    <option value="szerviz" ${v.status==='szerviz'?'selected':''}>${t('serviceInactive')}</option>
  </select></td>
-          <td>${v.helyszin || '—'}</td>
+          <td>${fleetMarkupText(v.helyszin || '—')}</td>
           <td>${dateBadge(v.muszakiLejarat)}</td>
-          <td>${v.kovetkezoSzervizDatum ? v.kovetkezoSzervizDatum.replace('T', ' ') : '—'}</td>
-          <td style="max-width:220px; white-space:normal; font-size:0.85rem;">${v.megjegyzes || '—'}</td>
+          <td>${fleetMarkupText(v.kovetkezoSzervizDatum ? v.kovetkezoSzervizDatum.replace('T', ' ') : '—')}</td>
+          <td style="max-width:220px; white-space:normal; font-size:0.85rem;">${fleetMarkupText(v.megjegyzes || '—')}</td>
           <td class="actions">
-            <button onclick="showHistory('${v.id}')">${t('history')}</button>
-            <button onclick="editVehicle('${v.id}')">${t('edit')}</button>
-            <button class="danger" onclick="deleteVehicle('${v.id}')">${t('delete')}</button>
+            <button onclick="showHistory(${fleetMarkupArg(v.id)})">${t('history')}</button>
+            <button onclick="editVehicle(${fleetMarkupArg(v.id)})">${t('edit')}</button>
+            <button class="danger" onclick="deleteVehicle(${fleetMarkupArg(v.id)})">${t('delete')}</button>
           </td>
         </tr>
       `).join('');
@@ -1748,8 +1762,8 @@
         const v=vehicles.find(x=>x.id===id);
         if(!v)return '';
         return `<div class="alert-status" style="display:flex;flex-direction:column;gap:.2rem;">
-          <label for="alert-status-${v.id}-${alertIndex}" style="font-size:.8rem;font-weight:600;">${t('status')}</label>
-          <select id="alert-status-${v.id}-${alertIndex}" aria-label="${t('status')}" onchange="quickStatusChange('${v.id}',this.value)"
+          <label for="alert-status-${alertIndex}" style="font-size:.8rem;font-weight:600;">${t('status')}</label>
+          <select id="alert-status-${alertIndex}" aria-label="${t('status')}" onchange="quickStatusChange(${fleetMarkupArg(v.id)},this.value)"
           style="padding:.45rem;border:1px solid #cbd5e1;border-radius:8px;min-width:165px;">
             <option value="szerviz" ${v.status==='szerviz'?'selected':''}>${t('serviceInactive')}</option>
             <option value="aktiv" ${v.status!=='szerviz'?'selected':''}>${t('operationActive')}</option>
@@ -1759,15 +1773,15 @@
         if (i.type === 'downtime') {
           return `<div class="alert-item" style="background:#fff7ed;">
             <div style="flex:1;">
-              <strong>${i.rendszam}</strong> — ${i.status} 
+              <strong>${fleetMarkupText(i.rendszam)}</strong> — ${fleetMarkupText(i.status)} 
               <span class="badge soon">${t('serviceInactive')}</span>
               ${i.date ? `<small>${i.days} ${t('daysAgo')}</small>` : ''}
-              ${i.reason ? `<div style="margin-top:0.25rem;color:#92400e;font-size:0.9rem;">${i.reason}</div>` : ''}
+              ${i.reason ? `<div style="margin-top:0.25rem;color:#92400e;font-size:0.9rem;">${fleetMarkupText(i.reason)}</div>` : ''}
             </div>
-            <small style="color:#6b7280;margin-right:1rem;">${i.date}</small>
+            <small style="color:#6b7280;margin-right:1rem;">${fleetMarkupText(i.date)}</small>
             <div class="actions" style="display:flex;gap:0.4rem;">
               ${alertStatusSelect(i.id,alertIndex)}
-            <button onclick="openStatusModal('${i.id}')">${t('edit')}</button>
+            <button onclick="openStatusModal(${fleetMarkupArg(i.id)})">${t('edit')}</button>
             </div>
           </div>`;
         }
@@ -1778,9 +1792,7 @@
             ?(en?(-i.remainingKm)+' km overdue':(-i.remainingKm)+' km-rel túllépte')
             :i.remainingKm===0?(en?'Mandatory service due now':'Elérte a kötelező km-határt')
               :(en?i.remainingKm+' km remaining':i.remainingKm+' km múlva esedékes');
-          const plate=String(i.rendszam??'').replace(/[&<>"']/g,char=>({
-            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-          })[char]);
+          const plate=fleetMarkupText(i.rendszam);
           return `<div class="alert-item" style="border-left:4px solid ${i.remainingKm<=0?'#dc2626':'#d97706'};">
             <div style="flex:1;">
               <strong>${plate}</strong> — ${en?'Mandatory oil change / service (km)':'Kötelező olajcsere / szerviz (km)'}
@@ -1803,11 +1815,11 @@
         const prefix = i.type === 'card' ? '💳 ' : (i.type === 'driver' ? '👤 ' : '');
         const actions = i.id ? `
           <div class="actions" style="display:flex;gap:0.4rem;margin-left:0.75rem;">
-            <button onclick="openStatusModal('${i.id}')">${t('edit')}</button>
+            <button onclick="openStatusModal(${fleetMarkupArg(i.id)})">${t('edit')}</button>
           </div>` : '';
         return `<div class="alert-item">
-          <div style="flex:1;">${prefix}<strong>${i.rendszam}</strong> — ${i.label} <span class="badge ${cls}">${text}</span></div>
-          <small style="color:#6b7280;margin-right:0.5rem;">${i.date}</small>
+          <div style="flex:1;">${prefix}<strong>${fleetMarkupText(i.rendszam)}</strong> — ${fleetMarkupText(i.label)} <span class="badge ${cls}">${text}</span></div>
+          <small style="color:#6b7280;margin-right:0.5rem;">${fleetMarkupText(i.date)}</small>
           ${actions}
         </div>`;
       }).join('');
@@ -1859,8 +1871,8 @@
         const sorted = [...d.history].sort((a,b) => (b.date || '').localeCompare(a.date || ''));
         container.innerHTML = sorted.map(h => `
           <div style="padding:0.75rem 0;border-bottom:1px solid #e2e8f0;">
-            <strong>${h.date || '—'}</strong> · ${h.type === 'status' ? 'Státuszváltozás' : (h.type || 'Megjegyzés')}
-            ${h.note ? `<div style="margin-top:0.25rem;color:#475569;">${h.note}</div>` : ''}
+            <strong>${fleetMarkupText(h.date || '—')}</strong> · ${fleetMarkupText(h.type === 'status' ? 'Státuszváltozás' : (h.type || 'Megjegyzés'))}
+            ${h.note ? `<div style="margin-top:0.25rem;color:#475569;">${fleetMarkupText(h.note)}</div>` : ''}
           </div>
         `).join('');
       }
@@ -1885,22 +1897,22 @@
       }
       tbody.innerHTML = drivers.map(d => `
         <tr>
-          <td><strong>${d.name}</strong></td>
-          <td><code>${d.daCode||'—'}</code></td>
-          <td style="max-width:240px;white-space:normal;">${d.agency||'—'}</td>
-          <td>${d.phone || '—'}</td>
+          <td><strong>${fleetMarkupText(d.name)}</strong></td>
+          <td><code>${fleetMarkupText(d.daCode||'—')}</code></td>
+          <td style="max-width:240px;white-space:normal;">${fleetMarkupText(d.agency||'—')}</td>
+          <td>${fleetMarkupText(d.phone || '—')}</td>
           <td>${dateBadge(d.licenseExpiry)}</td>
-          <td><select class="status-inline" aria-label="${t('status')} – ${d.name}" onchange="quickDriverStatusChange('${d.id}',this.value)" style="padding:.4rem;border:1px solid #cbd5e1;border-radius:8px;background:${d.status==='aktiv'?'#dcfce7':d.status==='inaktiv'?'#fee2e2':'#f1f5f9'};">
+          <td><select class="status-inline" aria-label="${t('status')} – ${fleetMarkupText(d.name)}" onchange="quickDriverStatusChange(${fleetMarkupArg(d.id)},this.value)" style="padding:.4rem;border:1px solid #cbd5e1;border-radius:8px;background:${d.status==='aktiv'?'#dcfce7':d.status==='inaktiv'?'#fee2e2':'#f1f5f9'};">
           <option value="ismeretlen" ${!d.status||d.status==='ismeretlen'?'selected':''}>${t('statusUnknown')}</option>
           <option value="aktiv" ${d.status==='aktiv'?'selected':''}>${t('statusAktiv')}</option>
           <option value="inaktiv" ${d.status==='inaktiv'?'selected':''}>${t('statusInactive')}</option>
           </select></td>
-          <td>${d.since || '—'}</td>
-          <td>${d.note || '—'}</td>
+          <td>${fleetMarkupText(d.since || '—')}</td>
+          <td>${fleetMarkupText(d.note || '—')}</td>
           <td class="actions">
-            <button onclick="showDriverHistory('${d.id}')">${t('history')}</button>
-            <button onclick="editDriver('${d.id}')">${t('edit')}</button>
-            <button class="danger" onclick="deleteDriver('${d.id}')">${t('delete')}</button>
+            <button onclick="showDriverHistory(${fleetMarkupArg(d.id)})">${t('history')}</button>
+            <button onclick="editDriver(${fleetMarkupArg(d.id)})">${t('edit')}</button>
+            <button class="danger" onclick="deleteDriver(${fleetMarkupArg(d.id)})">${t('delete')}</button>
           </td>
         </tr>
       `).join('');
@@ -1993,20 +2005,20 @@
     function populateSelects() {
       // Vehicle selects
       const vehicleOptions = '<option value="">— nincs —</option>' +
-        vehicles.map(v => `<option value="${v.rendszam}">${v.rendszam} – ${v.gyartmany || ''} ${v.modell || ''}</option>`).join('');
+        vehicles.map(v => `<option value="${fleetMarkupText(v.rendszam)}">${fleetMarkupText(v.rendszam)} – ${fleetMarkupText(v.gyartmany || '')} ${fleetMarkupText(v.modell || '')}</option>`).join('');
       if (document.getElementById('cardVehicle')) document.getElementById('cardVehicle').innerHTML = vehicleOptions;
       if (document.getElementById('hovVehicle')) {
         document.getElementById('hovVehicle').innerHTML = '<option value="">Válassz járművet...</option>' +
-          vehicles.map(v => `<option value="${v.id}">${v.rendszam} – ${v.gyartmany || ''} ${v.modell || ''}</option>`).join('');
+          vehicles.map(v => `<option value="${fleetMarkupText(v.id)}">${fleetMarkupText(v.rendszam)} – ${fleetMarkupText(v.gyartmany || '')} ${fleetMarkupText(v.modell || '')}</option>`).join('');
       }
 
       // Driver selects
       const driverOptions = '<option value="">— nincs —</option>' +
-        drivers.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+        drivers.map(d => `<option value="${fleetMarkupText(d.name)}">${fleetMarkupText(d.name)}</option>`).join('');
       if (document.getElementById('sofor')) document.getElementById('sofor').innerHTML = driverOptions;
       if (document.getElementById('hovWho')) {
         document.getElementById('hovWho').innerHTML = '<option value="">Válassz sofőrt...</option>' +
-          drivers.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+          drivers.map(d => `<option value="${fleetMarkupText(d.name)}">${fleetMarkupText(d.name)}</option>`).join('');
       }
     }
 
@@ -2022,14 +2034,14 @@
       }
       tbody.innerHTML = fuelCards.map(c => `
         <tr>
-          <td><strong>${c.number}</strong></td>
-          <td>${c.provider || '—'}</td>
-          <td>${c.vehicle || '—'}</td>
+          <td><strong>${fleetMarkupText(c.number)}</strong></td>
+          <td>${fleetMarkupText(c.provider || '—')}</td>
+          <td>${fleetMarkupText(c.vehicle || '—')}</td>
           <td>${dateBadge(c.expiry)}</td>
-          <td>${c.limit || '—'}<br><span class="badge ${c.status === 'aktiv' ? 'ok' : 'leallitott'}">${statusLabel(c.status)}</span></td>
+          <td>${fleetMarkupText(c.limit || '—')}<br><span class="badge ${c.status === 'aktiv' ? 'ok' : 'leallitott'}">${fleetMarkupText(statusLabel(c.status))}</span></td>
           <td class="actions">
-            <button onclick="editCard('${c.id}')">${t('edit')}</button>
-            <button class="danger" onclick="deleteCard('${c.id}')">${t('delete')}</button>
+            <button onclick="editCard(${fleetMarkupArg(c.id)})">${t('edit')}</button>
+            <button class="danger" onclick="deleteCard(${fleetMarkupArg(c.id)})">${t('delete')}</button>
           </td>
         </tr>
       `).join('');
@@ -2101,13 +2113,13 @@
 
       // 1. Összesítő
       const total = vehicles.length;
-      const byStatus = {};
+      const byStatus = Object.create(null);
       vehicles.forEach(v => {
         byStatus[v.status] = (byStatus[v.status] || 0) + 1;
       });
       html += `<h3>Flotta összesítő</h3>
         <p><strong>Összes jármű:</strong> ${total}</p>
-        <ul>${Object.entries(byStatus).map(([s,c]) => `<li>${statusLabel(s)}: ${c}</li>`).join('')}</ul>`;
+        <ul>${Object.entries(byStatus).map(([s,c]) => `<li>${fleetMarkupText(statusLabel(s))}: ${c}</li>`).join('')}</ul>`;
 
       // 2. Közelgő / lejárt lejáratok
       const expiries = [];
@@ -2120,7 +2132,7 @@
       expiries.sort((a,b) => a.days - b.days);
       html += `<h3>Lejáratok (60 napon belül / lejárt)</h3>`;
       if (expiries.length === 0) html += '<p>Nincs közelgő lejárat.</p>';
-      else html += '<ul>' + expiries.map(e => `<li><strong>${e.rendszam}</strong> – ${e.label}: ${e.days < 0 ? 'Lejárt ' + Math.abs(e.days) + ' napja' : e.days + ' nap múlva'} (${e.date})</li>`).join('') + '</ul>';
+      else html += '<ul>' + expiries.map(e => `<li><strong>${fleetMarkupText(e.rendszam)}</strong> – ${fleetMarkupText(e.label)}: ${e.days < 0 ? 'Lejárt ' + Math.abs(e.days) + ' napja' : e.days + ' nap múlva'} (${fleetMarkupText(e.date)})</li>`).join('') + '</ul>';
 
       // 3. Hosszú ideje nem üzemelő
       const longDown = vehicles.filter(v => {
@@ -2134,13 +2146,13 @@
       if (longDown.length === 0) html += '<p>Nincs ilyen jármű.</p>';
       else html += '<ul>' + longDown.map(v => {
         const days = Math.abs(daysUntil(v.statusSince) || 0);
-        return `<li><strong>${v.rendszam}</strong> – ${statusLabel(v.status)} ${days} napja (${v.statusSince})</li>`;
+        return `<li><strong>${fleetMarkupText(v.rendszam)}</strong> – ${fleetMarkupText(statusLabel(v.status))} ${days} napja (${fleetMarkupText(v.statusSince)})</li>`;
       }).join('') + '</ul>';
 
       // 4. Tankolókártyák
       html += `<h3>Tankolókártyák</h3>`;
       if (fuelCards.length === 0) html += '<p>Nincs kártya.</p>';
-      else html += '<ul>' + fuelCards.map(c => `<li><strong>${c.number}</strong> (${c.provider || '—'}) → ${c.vehicle || 'nincs hozzárendelve'} – ${statusLabel(c.status)}</li>`).join('') + '</ul>';
+      else html += '<ul>' + fuelCards.map(c => `<li><strong>${fleetMarkupText(c.number)}</strong> (${fleetMarkupText(c.provider || '—')}) → ${fleetMarkupText(c.vehicle || 'nincs hozzárendelve')} – ${fleetMarkupText(statusLabel(c.status))}</li>`).join('') + '</ul>';
 
       // 5. Utolsó előzmények röviden
       html += `<h3>Legutóbbi átadások / események</h3>`;
@@ -2151,7 +2163,7 @@
       allHist.sort((a,b) => (b.date || '').localeCompare(a.date || ''));
       const recent = allHist.slice(0, 15);
       if (recent.length === 0) html += '<p>Nincs rögzített előzmény.</p>';
-      else html += '<ul>' + recent.map(h => `<li>${h.date} – <strong>${h.rendszam}</strong>: ${h.type} ${h.who ? '('+h.who+')' : ''} ${h.note || ''}</li>`).join('') + '</ul>';
+      else html += '<ul>' + recent.map(h => `<li>${fleetMarkupText(h.date)} – <strong>${fleetMarkupText(h.rendszam)}</strong>: ${fleetMarkupText(h.type)} ${fleetMarkupText(h.who ? '('+h.who+')' : '')} ${fleetMarkupText(h.note || '')}</li>`).join('') + '</ul>';
 
       document.getElementById('reportsContent').innerHTML = html;
       document.getElementById('reportsModal').classList.add('active');
@@ -2259,7 +2271,7 @@
       const sel = document.getElementById('hovVehicle');
       const current = sel.value;
       sel.innerHTML = '<option value="">Válassz járművet...</option>' +
-        vehicles.map(v => `<option value="${v.id}">${v.rendszam} – ${v.gyartmany || ''} ${v.modell || ''} (${statusLabel(v.status)})</option>`).join('');
+        vehicles.map(v => `<option value="${fleetMarkupText(v.id)}">${fleetMarkupText(v.rendszam)} – ${fleetMarkupText(v.gyartmany || '')} ${fleetMarkupText(v.modell || '')} (${fleetMarkupText(statusLabel(v.status))})</option>`).join('');
       if (current) sel.value = current;
     }
 
@@ -2283,7 +2295,7 @@
 
       const current = sel.value;
       sel.innerHTML = '<option value="">Válassz járművet...</option>' +
-        list.map(v => `<option value="${v.id}">${v.rendszam} – ${v.gyartmany || ''} ${v.modell || ''} (${statusLabel(v.status)})</option>`).join('');
+        list.map(v => `<option value="${fleetMarkupText(v.id)}">${fleetMarkupText(v.rendszam)} – ${fleetMarkupText(v.gyartmany || '')} ${fleetMarkupText(v.modell || '')} (${fleetMarkupText(statusLabel(v.status))})</option>`).join('');
       if (current && list.some(v => v.id === current)) sel.value = current;
     }
 
@@ -2296,7 +2308,7 @@
       const driverSel = document.getElementById('hovWho');
       if (driverSel) {
         driverSel.innerHTML = '<option value="">Válassz sofőrt...</option>' +
-          drivers.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+          drivers.map(d => `<option value="${fleetMarkupText(d.name)}">${fleetMarkupText(d.name)}</option>`).join('');
       }
     }
 
@@ -2393,10 +2405,10 @@
             status: 'Állapotváltozás'
           };
           return `<div style="padding:0.75rem 0;border-bottom:1px solid #e2e8f0;">
-            <strong>${h.date || '—'}</strong> · ${typeMap[h.type] || h.type}
-            ${h.who ? ` · <em>${h.who}</em>` : ''}
+            <strong>${fleetMarkupText(h.date || '—')}</strong> · ${fleetMarkupText(typeMap[h.type] || h.type)}
+            ${h.who ? ` · <em>${fleetMarkupText(h.who)}</em>` : ''}
             ${h.km ? ` · ${Number(h.km).toLocaleString(currentLang === 'en' ? 'en-GB' : 'hu-HU')} km` : ''}
-            ${h.note ? `<div style="margin-top:0.25rem;color:#475569;">${h.note}</div>` : ''}
+            ${h.note ? `<div style="margin-top:0.25rem;color:#475569;">${fleetMarkupText(h.note)}</div>` : ''}
           </div>`;
         }).join('');
       }
