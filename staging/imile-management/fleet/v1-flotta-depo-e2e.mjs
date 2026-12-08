@@ -308,6 +308,17 @@ try{
   await flottaPage.waitForTimeout(150);
   assert.equal(await flottaPage.locator('#modal.active').count(),0,
     'Preseal original Fleet editor must remain closed');
+  // The new service warning must use the SAME preseal guarded handlers.
+  const alertBefore=await flottaPage.evaluate(()=>JSON.stringify(snapshot()));
+  const alertPendingBefore=await flottaPage.evaluate(()=>localStorage.getItem('flotta_pending_v16'));
+  await flottaPage.locator('#alerts button[data-service-edit-index]').first().click();
+  assert.equal(await flottaPage.locator('#modal.active').count(),0);
+  await flottaPage.locator('#alerts select[data-service-status-index]').first().selectOption('szerviz');
+  assert.equal(await flottaPage.locator('#alerts select[data-service-status-index]').first().inputValue(),'aktiv',
+    'Denied preseal service action must not show false selected status');
+  assert.equal(await flottaPage.evaluate(()=>JSON.stringify(snapshot())),alertBefore);
+  assert.equal(await flottaPage.evaluate(()=>localStorage.getItem('flotta_pending_v16')),alertPendingBefore);
+  console.log('PASS [REAL CHROMIUM]: preseal mileage alert editor and status guard preserve source and visible state');
   const persisted=await serverRead('flottaSharedState/current');
   assert.equal(persisted.revision,1);
   assert.equal(persisted.vehicles[0].km,5000);
@@ -499,8 +510,16 @@ try{
     'POSTSEAL bulk import must not tamper live keyed vehicle');
   console.log('PASS [REAL CHROMIUM]: postseal original Fleet bulk JSON import DENY; rich source/keyed/local/pending all unchanged');
 
-  await flottaPage.locator('#vehicleTable button[onclick^="editVehicle"]').first().click();
+  await flottaPage.locator('#alerts button[data-service-edit-index]').first().click();
+  await flottaPage.locator('#modal.active #serviceKmPreview').waitFor({state:'visible'});
+  assert.match(await flottaPage.locator('#serviceKmPreview').textContent(),/túllépés: 100 km/);
+  await flottaPage.locator('#modal.active #km').fill('4900');
+  assert.match(await flottaPage.locator('#serviceKmPreview').textContent(),/túllépés: 0 km/);
+  assert.deepEqual(await serverRead('flottaVehicles/ABC123'),keyedBeforeBulk,
+    'Live form mileage preview must not save before explicit submit');
   await flottaPage.locator('#modal.active #km').fill('100100');
+  assert.match(await flottaPage.locator('#serviceKmPreview').textContent(),/túllépés/);
+  console.log('PASS [REAL CHROMIUM]: original service warning opens guarded editor with read-only live km preview');
   await flottaPage.locator('#modal.active #vehicleForm button[type="submit"]').click();
   let serverKeyed;
   for(let attempt=0;attempt<35;attempt++){
@@ -601,7 +620,7 @@ try{
 
   // The original Fleet's real quick status SELECT is a production user event.
   // A service vehicle must DISAPPEAR from Depot booking options immediately.
-  await flottaPage.locator('#vehicleTable select[onchange^="quickStatusChange"]').first()
+  await flottaPage.locator('#alerts select[data-service-status-index]').first()
     .selectOption('szerviz');
   let vehicleDuringService;
   for(let attempt=0;attempt<40;attempt++){
@@ -610,6 +629,9 @@ try{
     await new Promise(resolve=>setTimeout(resolve,200));
   }
   assert.equal(vehicleDuringService.status,'szerviz');
+  await flottaPage.waitForFunction(()=>[...document.querySelectorAll('#alerts select[data-service-status-index]')].some(s=>s.value==='szerviz'));
+  assert.match(await flottaPage.locator('#alerts').textContent(),/Kötelező olajcsere \/ szerviz \(km\)/);
+  console.log('PASS [REAL CHROMIUM]: service warning status action persists via existing guard and does not clear mileage alert');
   await depotPage.locator('#shell [data-view="planning"]').click();
   await depotPage.waitForFunction(()=>{
     const sel=document.querySelector('#content form[data-form="booking"] select[name="vehicleId"]');
