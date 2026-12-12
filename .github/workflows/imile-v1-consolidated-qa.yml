@@ -53,6 +53,8 @@ jobs:
         run: |
           node --test tools/v1-core-owner-release-evidence.test.mjs
           node tools/v1-core-owner-release-evidence.mjs
+      - name: Private card archive diagnostics and explicit source-bound review (no cloud)
+        run: node --test tools/v1-fuel-card-source-review.test.mjs
       - name: Complete core offline regressions, including historical S7 contracts
         run: node tools/v1-core-regression-suite.mjs offline
       - name: Full-rich offline importer / strict Firestore size / Apps Script evidence
